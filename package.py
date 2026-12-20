@@ -1,10 +1,13 @@
 """Build both releases from an explicit list. Never package the running app directory."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
-import hashlib, os, shutil, subprocess, struct
+import hashlib, os, shutil, subprocess, struct, re
 
 root = Path(__file__).resolve().parent
 os.chdir(root)
+version = re.search(r'CLOUDLIVE_VERSION "([0-9]+\.[0-9]+\.[0-9]+)"', (root/'Version.h').read_text(encoding='utf-8-sig')).group(1)
+if 'AppVersion='+version not in (root/'CloudLive.iss').read_text(encoding='utf-8-sig').splitlines():
+    raise ValueError("Version.h and CloudLive.iss must have the same version")
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
 bundle = root / 'build' / 'bundle'

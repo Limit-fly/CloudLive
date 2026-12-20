@@ -133,3 +133,13 @@ QToolTip {background:white;color:#454858;border:1px solid #e9eaf0;border-radius:
 #historyPage #historySection {font-size:15px;font-weight:bold;color:#30333c;padding-left:5px;background:transparent}
 #historyPage #historyClear:checked {color:#de2943;background:#ffe8ed;border:1px solid #ffc8cf}
 #historyPage QScrollArea {border:none;background:transparent}
+
+#updateBox {background:white;border:1px solid #e6e7ef;border-radius:18px}
+#updateBox QLabel {background:transparent;color:#646979;font-size:14px}
+#updateBox #updateTitle {font-size:20px;font-weight:bold;color:#292d39}
+#updateBox QPushButton {border-radius:17px;padding:0 8px}
+#updateBox #accent {background:#ed3649;color:white;border:0}
+#updateBox #accent:hover {background:#d92440}
+
+#updateBox QProgressBar {border:none;background:#f2f2f7;border-radius:4px}
+#updateBox QProgressBar::chunk {background:#ed3649;border-radius:4px}

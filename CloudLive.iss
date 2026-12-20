@@ -2,7 +2,7 @@
 [Setup]
 AppId=Limit-fly.CloudLive
 AppName={#Name}
-AppVersion=1.0.0
+AppVersion=1.1.0
 AppPublisher=Limit-fly
 AppPublisherURL=https://github.com/Limit-fly/CloudLive
 DefaultDirName={localappdata}\Programs\CloudLive
@@ -21,7 +21,8 @@ UninstallDisplayIcon={app}\CloudLive.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-AppMutex=Local\CloudLive.Instance.802FF3C4
+Uninstallable=not IsPortableUpdate
+CreateUninstallRegKey=not IsPortableUpdate
 CloseApplications=no
 RestartApplications=no
 [Languages]
@@ -78,12 +79,61 @@ StatusUninstalling=正在删除程序文件…
 [Files]
 Source: "build\bundle\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs uninsrestartdelete
 [Icons]
-Name: "{userprograms}\{#Name}"; Filename: "{app}\CloudLive.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\{#Name}"; Filename: "{app}\CloudLive.exe"; WorkingDir: "{app}"; Check: not IsUpdate
 Name: "{userdesktop}\云上直播"; Filename: "{app}\CloudLive.exe"; WorkingDir: "{app}"; Check: WantDesktop
 [Run]
+Filename: "{app}\CloudLive.exe"; WorkingDir: "{app}"; Flags: nowait; Check: RestartUpdated
 Filename: "{app}\CloudLive.exe"; Description: "启动云上直播"; Flags: nowait postinstall skipifsilent
 [Code]
 var Shortcut: TNewCheckBox;
+function IsPortableUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:CLOUDUPDATE|}') = 'portable';
+end;
+
+function IsUpdate: Boolean;
+begin
+  Result := IsPortableUpdate or (ExpandConstant('{param:CLOUDUPDATE|}') = 'installed');
+end;
+
+function RestartUpdated: Boolean;
+begin
+  Result := IsUpdate and (ExpandConstant('{param:NORELAUNCH|0}') <> '1');
+end;
+
+function PlayerOpen: Boolean;
+begin
+  Result := CheckForMutexes('Local\CloudLive.Instance.802FF3C4');
+end;
+
+function InitializeSetup: Boolean;
+var
+  Tick: Integer;
+begin
+  if IsUpdate then begin
+    for Tick := 1 to 300 do begin
+      if not PlayerOpen then Break;
+      Sleep(100);
+    end;
+  end;
+  Result := not PlayerOpen;
+  if not Result then MsgBox('请先退出云上直播，再重新更新。', mbError, MB_OK);
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := not PlayerOpen;
+  if not Result then MsgBox('请先退出云上直播。', mbError, MB_OK);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if PlayerOpen then Result := '云上直播仍在运行，请退出后重试。'
+  else if IsUpdate and not FileExists(ExpandConstant('{app}\CloudLive.exe')) then
+    Result := '找不到原播放器，更新已取消。';
+end;
+
 procedure InitializeWizard;
 begin
   Shortcut := TNewCheckBox.Create(WizardForm);
@@ -96,5 +146,5 @@ begin
 end;
 function WantDesktop: Boolean;
 begin
-  Result := Shortcut.Checked;
+  Result := (not IsUpdate) and Shortcut.Checked;
 end;

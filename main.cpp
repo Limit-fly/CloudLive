@@ -1,5 +1,7 @@
 #include "Stage.h"
 #include "WatchHistory.h"
+#include "Update.h"
+#include "Version.h"
 #include "SingleInstance.h"
 #include "PopupShape.h"
 #include <QToolTip>
@@ -38,6 +40,11 @@ class NowPlaying final:public QLabel {
 };
 
 int main(int argc,char **argv){
+    if(argc==2&&(QByteArray(argv[1])=="--update-test"||QByteArray(argv[1])=="--update-network-test")){
+        QCoreApplication core(argc,argv);
+        return Update::test(QByteArray(argv[1])=="--update-network-test");
+    }
+    QCoreApplication::setApplicationVersion(CLOUDLIVE_VERSION);
     SingleInstance instance;
     if(!instance.acquire())return 0;
     QCoreApplication::setApplicationName("CloudLive");
@@ -427,6 +434,7 @@ int main(int argc,char **argv){
     auto menu=new QMenu(&window);
     auto signIn=menu->addAction(headerIcon(Symbol::Account),"登录账号");
     auto refreshStatus=menu->addAction(headerIcon(Symbol::Refresh),"刷新登录状态");
+    if(!test)Update::attach(&window,menu);
     menu->addSeparator();
     auto signOut=menu->addAction(headerIcon(Symbol::Exit,QColor("#dd3048")),"退出登录");
     auto arrow=accountChevron(login,menu);
