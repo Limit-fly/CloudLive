@@ -1,0 +1,135 @@
+QWidget {background:#f6f7fa;color:#30333c;font:14px "Microsoft YaHei UI"}
+QLabel {color:#858895;font-size:12px}
+#brand {color:#ed3648;font-size:23px;font-weight:bold}
+#site {color:#323440;font-size:14px;font-weight:bold}
+QPushButton,QComboBox,QLineEdit {background:white;border:1px solid #e7e8ee;border-radius:15px;padding:6px 10px}
+QPushButton:hover {background:#ffebee;color:#df253b}
+QLineEdit:focus {border-color:#fa6776}
+#tab {font-size:16px;padding:7px 16px;border:none;background:transparent}
+#tab:checked {color:#e62c40;background:#ffe5e9;font-weight:bold}
+#accent {background:#ef3649;color:white;padding:6px 19px}
+#accent:hover {background:#da2337}
+#hint {background:#131419;color:#dddddf;font-size:17px}
+#filter {background:transparent;border:none;color:#484b58;padding:6px 11px}
+#filter:checked {background:#ee394d;color:white}
+#chatToggle {background:#ffebee;color:#cb2137;font-weight:bold;border-color:#ffc9cd}
+#chatToggle:checked {background:white;color:#494b55;border-color:#dbdce3}
+#chatToggle:hover {background:#ffdee3;color:#be1228}
+#filter:hover {border:1px solid #ef3649}
+QCheckBox {padding:3px 6px;spacing:6px}
+QCheckBox::indicator {width:16px;height:16px;border-radius:6px;border:1px solid #cdd0d9;background:white}
+QCheckBox::indicator:checked {background:#ef3649;border:3px solid #ffc9cd;width:12px;height:12px}
+#loginTitle {color:#30333c;font-size:21px;font-weight:bold}
+#loginQr {background:white;border:1px solid #e7e8ee;border-radius:18px;color:#666a79}
+#loginHint {color:#696c7b;font-size:13px}
+#volume::groove:horizontal {height:5px;background:#dcdfe8;border-radius:2px}
+#volume::sub-page:horizontal {background:#ef3649;border-radius:2px}
+#volume::handle:horizontal {width:12px;margin:-4px 0;background:white;border:2px solid #ef3649;border-radius:7px}
+#transport,#giftTray {background:white;border:1px solid #ebeaf0;border-radius:16px}
+#transport QLabel,#giftTray QLabel {background:transparent}
+#giftTray #wallet {color:#cf2843;background:#fff0f2;border-radius:12px;padding:6px 9px;font-weight:bold}
+#giftTray QListWidget{background:white;border:0}
+#membership {background:#fff4ed;border-color:#f6dfcc;color:#934f29;padding:6px 15px}
+#membership:hover {background:#ffe7d5}
+#accent:disabled {background:#f2f2f5;color:#9a9ba4}
+#tab:checked {background:#fee9ed;color:#e22440;border-radius:17px}
+#brand {font-size:21px;font-weight:bold;color:#e6223c}
+#transport QPushButton {font-size:13px;border-radius:17px;padding:4px 10px}
+#transport #membership {color:#985323;background:#fff3ea;border:1px solid #ffe1cc}
+#transport #membership:hover {background:#ffe5cf}
+#transport #filter:!checked {color:#c92d47;background:#fff1f3;border:1px solid #ffe2e6}
+#transport #filter:checked {color:white;background:#ed334b}
+#transport #filter:hover {background:#ffe2e7;color:#bd2038}
+#transport QSlider {background:transparent}
+#transport QLabel {color:#747584}
+#transport QComboBox::drop-down {width:0;border:0;background:transparent}
+#transport QComboBox::down-arrow {image:none}
+#officialDialog {background:#f8f9fc}
+#officialDialog QLabel {background:transparent;color:#676977}
+#officialDialog #site {font-size:14px;color:#272833;font-weight:bold}
+#tab {font-size:16px;padding:7px 15px;border-radius:16px;color:#515260}
+#tab:checked {background:#ffe8ec;color:#da1938}
+#brand {font-size:20px;color:#242631}
+#hint {font-size:15px;color:#c9cbd6;background:#171820}
+#transport #filter {border-radius:16px}
+#transport QPushButton {padding:4px 8px;border-radius:16px}
+#transport #membership {background:#fff6ea;color:#935526}
+#transport #filter:!checked {background:#f7f8fa;color:#464753;border-color:#eeeef3}
+#transport #filter:checked {color:white;background:#ec314a}
+#transport #chatToggle {border-color:#eeeef3;background:#f7f8fa;color:#464753}
+#transport #chatToggle:hover,#transport #filter:hover {color:#d62240;background:#ffe8ec}
+#transport #filter:checked:hover {color:white;background:#ce223c}
+#transport #chatToggle:!checked {color:#df243f;background:#ffeff2}
+QPushButton:disabled {color:#a8aab5}
+
+#accountPill {background:white;border:1px solid #e8e9ef;border-radius:18px;padding:0 34px 0 12px;color:#383944}
+#accountPill:hover {border-color:#ffc2cb;background:#fff9fa}
+#accountArrow {background:transparent;border:none;border-radius:14px}
+#accountArrow:hover {background:#ffe8ec}
+QMenu {background:white;border:1px solid #e8e9ef;border-radius:13px;padding:6px}
+QMenu::item {background:transparent;color:#383944;padding:10px 20px 10px 19px;border-radius:8px}
+QMenu::icon {padding-left:10px}
+QMenu::item:selected {background:#fff0f2;color:#db2a43}
+QMenu::separator {height:1px;background:#efeff4;margin:4px 10px}
+#roomSearch {border-radius:18px;padding:0 10px;background:white;selection-background-color:#e9354b}
+
+#categoryGrid {background:white;border:none;border-radius:12px;padding:6px}
+#categoryGrid::item {width:143px;height:54px;background:#f6f7fa;border-radius:10px;color:#343640}
+#categoryGrid::item:hover,#categoryGrid::item:selected {background:#ffe9ed;color:#d82742}
+/* Shared controls in directories, the gift strip, and popup lists. */
+QScrollBar {background:#f4f4f7;border:none;margin:0;padding:0}
+QScrollBar:vertical {width:10px;border-radius:5px}
+QScrollBar:horizontal {height:10px;border-radius:5px}
+QScrollBar::handle {background:#ef7889;border-radius:5px}
+QScrollBar::handle:vertical {min-height:38px}
+QScrollBar::handle:horizontal {min-width:42px}
+QScrollBar::handle:hover {background:#f15468}
+QScrollBar::handle:pressed {background:#df2941}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;border:none;background:transparent}
+QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {width:0;border:none;background:transparent}
+QScrollBar::add-page,QScrollBar::sub-page {background:transparent}
+QAbstractScrollArea::corner {background:transparent}
+QComboBox {combobox-popup:0}
+#playerChoices {background:white;border:1px solid #e8e9ef;border-radius:13px;padding:6px;outline:none}
+QMenu::item:disabled {color:#a4a5b2}
+QLineEdit {selection-background-color:#e9354b;selection-color:white}
+QCheckBox::indicator:hover {border-color:#ef7889}
+#volume::handle:horizontal:hover {background:#fff0f2;border-color:#d92541}
+
+#streamBar {background:white;border:1px solid #e8e9ef;border-radius:10px}
+#streamBar[dropTarget="true"] {background:#ffedf0;border:2px solid #ef4056}
+#streamBar QLabel {background:transparent;font-size:12px}
+#streamBar QSlider {background:transparent}
+#streamBar QPushButton {font-size:12px;padding:0 7px;border-radius:12px;border:0;background:#f4f5f8}
+#streamBar QPushButton:checked,#streamBar #compose {color:#db2945;background:#ffedf0}
+#streamBar QPushButton:hover,#streamBar #compose:hover {color:white;background:#e93851}
+#streamBar QPushButton:disabled {color:#a0a1ac;background:#f1f2f5}
+#splitHandle {background:#e9eaf0;border-radius:4px}
+#splitHandle:hover {background:#ef7889}
+
+QToolTip {background:white;color:#454858;border:1px solid #e9eaf0;border-radius:7px;padding:5px 8px}
+
+#roomChat {background:white;border-bottom-left-radius:12px;border-bottom-right-radius:12px}
+#roomChat #chatHeading {color:#292d39;font-weight:bold;font-size:13px;background:transparent;padding-left:2px;}
+#roomChat QTextEdit {font-size:13px;color:#404557;background:white;border:none;padding:0}
+#roomDraft {background:#f6f7fa;font-size:13px;border:1px solid #edeef3;border-radius:14px;padding:0 10px}
+#roomDraft:focus {background:white;border-color:#fa6776}
+#roomSend {background:#ed3649;color:white;border:none;border-radius:14px;padding:0;font-size:13px}
+#roomSend:hover {background:#d62641}
+#roomSend:disabled {background:#ffe9ec;color:#c95566}
+
+#emojiChoose {font:20px "Segoe UI Symbol";padding:0;border:0;background:#f5f6fa;color:#60657a;border-radius:14px}
+#emojiChoose:hover {background:#ffe9ec;color:#e42d48}
+#emojiPopup {background:#ffffff;border:1px solid #ececf3;border-radius:15px}
+#emojiPopup QLabel {background:transparent;color:#363746;font-size:13px;font-weight:bold}
+#emojiPopup QPushButton {background:#f6f6fa;color:#6a6d77;border:0;border-radius:13px;font-size:17px;padding:0}
+#emojiPopup QPushButton:hover {background:#ffe9ec;color:#e63249}
+#emojiPopup QListWidget {border:0;background:white;color:#424655;font-size:11px;outline:0}
+#emojiPopup QListWidget QScrollBar:vertical {background:transparent;width:10px}
+#emojiPopup #emojiStrip {background:#f5f6fa;border:none;border-radius:16px}
+#emojiPopup #emojiStrip QPushButton {background:transparent;border:0;border-radius:13px;padding:0 3px;color:#60657a;font-size:12px}
+#emojiPopup #emojiStrip QPushButton:hover {background:#fff3f5;color:#e63249}
+#emojiPopup #emojiStrip QPushButton:checked {background:#ffe3e9;color:#dc2543;font-weight:bold}
+#historyPage #historySection {font-size:15px;font-weight:bold;color:#30333c;padding-left:5px;background:transparent}
+#historyPage #historyClear:checked {color:#de2943;background:#ffe8ed;border:1px solid #ffc8cf}
+#historyPage QScrollArea {border:none;background:transparent}

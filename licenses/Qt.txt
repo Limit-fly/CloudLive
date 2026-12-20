@@ -1,0 +1,6 @@
+CloudLive dynamically links Qt 5.15.2.
+Copyright The Qt Company Ltd. and other contributors.
+Qt libraries can be replaced with ABI-compatible builds. See LGPLv3.txt and GPLv3.txt.
+Qt source archives:
+https://download.qt.io/archive/qt/5.15/5.15.2/submodules/
+Microsoft components remain subject to their respective Microsoft license terms.
