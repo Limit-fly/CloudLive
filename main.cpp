@@ -2,6 +2,8 @@
 #include "WatchHistory.h"
 #include "Update.h"
 #include "Version.h"
+#include "OperationLog.h"
+#include <QDesktopServices>
 #include "SingleInstance.h"
 #include "PopupShape.h"
 #include <QToolTip>
@@ -153,9 +155,13 @@ int main(int argc,char **argv){
     window.setWindowIcon(appIcon);
     logo->setPixmap(appIcon.pixmap(64,64).scaled(30,30,Qt::KeepAspectRatio,Qt::SmoothTransformation));
     top->addWidget(logo);
-    auto brand=new QLabel("云上直播  ");
+    auto brand=new QLabel("云上直播");
     brand->setObjectName("brand");
     top->addWidget(brand);
+    auto versionLabel=new QLabel("v"+QCoreApplication::applicationVersion());
+    versionLabel->setObjectName("appVersion");
+    versionLabel->setToolTip("云上直播当前版本");
+    top->addWidget(versionLabel);
     auto button=[](QHBoxLayout *row,QString text){
         auto b=new QPushButton(text);
         b->setCursor(Qt::PointingHandCursor);
@@ -329,6 +335,7 @@ int main(int argc,char **argv){
         if(giftToggle->isChecked())gifts->bind(stage->rooms[lead],lead);
     };
     auto select=[&](int index){
+        OperationLog::write(index==3?"view.multi":"view.platform",index);
         tab=index;
         tabs.button(index)->setChecked(true);
         if(tab<3){lead=tab;picker=resume[tab]&&!last[tab].id.isEmpty()?-1:tab;}
@@ -434,7 +441,13 @@ int main(int argc,char **argv){
     auto menu=new QMenu(&window);
     auto signIn=menu->addAction(headerIcon(Symbol::Account),"登录账号");
     auto refreshStatus=menu->addAction(headerIcon(Symbol::Refresh),"刷新登录状态");
-    if(!test)Update::attach(&window,menu);
+    if(!test){
+        OperationLog::start();
+        QObject::connect(&app,&QApplication::aboutToQuit,[]{OperationLog::write("app.exit");});
+        Update::attach(&window,menu);
+        auto logs=menu->addAction("打开日志目录");
+        QObject::connect(logs,&QAction::triggered,[]{QDesktopServices::openUrl(QUrl::fromLocalFile(OperationLog::directory()));});
+    }
     menu->addSeparator();
     auto signOut=menu->addAction(headerIcon(Symbol::Exit,QColor("#dd3048")),"退出登录");
     auto arrow=accountChevron(login,menu);
@@ -462,6 +475,7 @@ int main(int argc,char **argv){
     QObject::connect(arrow,&QToolButton::clicked,openMenu);
     auto openAccount=[&]{
         const int site=picker>=0?picker:lead;
+        OperationLog::write("login.open",site);
         bool opened=showAccount(&window,site,loginTest,identity);
         if(identity)identity->select(site,true);
         if(picker>=0&&cat->viewingFollows())cat->category(-1);
@@ -480,6 +494,7 @@ int main(int argc,char **argv){
     });
     QObject::connect(signIn,&QAction::triggered,openAccount);
     QObject::connect(refreshStatus,&QAction::triggered,[&]{
+        OperationLog::write("login.refresh",currentSite());
         identity->select(currentSite(),true);
         if(picker>=0&&cat->viewingFollows())cat->category(-1);
     });
@@ -498,7 +513,8 @@ int main(int argc,char **argv){
         }
         window.setEnabled(false);
         login->setText("正在退出…");
-        identity->logout(i,[&,follows,history](bool ok){
+        identity->logout(i,[&,i,follows,history](bool ok){
+            OperationLog::write(ok?"logout.done":"logout.failed",i);
             window.setEnabled(true);
             if(picker<0)render();
             else if(follows)cat->category(-1);

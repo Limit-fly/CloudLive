@@ -1,4 +1,6 @@
+#include "OperationLog.h"
 #include <memory>
+#include <QScrollBar>
 #include "Gifts.h"
 #include "PopupShape.h"
 #include <QApplication>
@@ -132,10 +134,19 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
     QJsonArray order{url.host(),data.value("path").toString(url.path()),stock?"bag":"store",index.data(Qt::UserRole+1).toString(),
         index.data().toString(),index.data(Qt::UserRole+2).toString(),price,count,key};
     QString init=scriptText("giftSheet")+"("+QString::fromUtf8(QJsonDocument(order).toJson(QJsonDocument::Compact))+")";
+    const bool fishBag=stock&&site==1;
+    if(fishBag){
+        // Invalidate outstanding catalog reads before accepting the order's newer snapshot.
+        timer.stop();
+        ++serial;
+        if(started)room->web->runJavaScript("window.cloudGifts?.stop()");
+        pending=started=false;
+    }
+    OperationLog::write(stock?"bag.order":"store.order",site,-1,count);
     setSending(true);
     message->setText(QString("正在核对 %1 × %2").arg(index.data().toString()).arg(count));
     auto poller=new QTimer(this);
-    poller->setInterval(210);
+    poller->setInterval(fishBag?55:210);
     QPointer<QTimer> guard(poller);
     QElapsedTimer elapsedOrder;
     elapsedOrder.start();
@@ -155,7 +166,7 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
     };
     connect(cancelGift,&QPushButton::clicked,poller,[decide]{decide(false);});
     connect(confirmGift,&QPushButton::clicked,poller,[decide]{decide(true);});
-    connect(poller,&QTimer::timeout,this,[this,guard,index,token=serial,init,elapsedOrder,state,key,heading,description]()mutable{
+    connect(poller,&QTimer::timeout,this,[this,guard,index,fishBag,count,token=serial,init,elapsedOrder,state,key,heading,description]()mutable{
         if(token!=serial||!room||room->revision()!=revision){
             guard->deleteLater();
             if(token==serial)setSending(false);
@@ -164,6 +175,8 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
         bool expired=elapsedOrder.elapsed()>(state->confirming?60000:12000);
         if(expired||((!state->submitted||state->confirming)&&(!index.isValid()||!isVisible()||index!=list->currentIndex()))){
             room->web->runJavaScript("window.cloudOrder?.cancel()");
+            OperationLog::write(state->submitted?"gift.unverified":"gift.cancelled",site,elapsedOrder.elapsed(),count);
+            if(fishBag&&state->submitted){data.remove("bag");display();}
             message->setText(state->confirming&&!state->accept?"已取消待确认赠送":state->submitted?"已尝试提交，请核对库存，勿重复赠送":"未赠送，请检查房间和礼物状态");
             setSending(false);
             guard->stop();guard->deleteLater();return;
@@ -188,10 +201,11 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
         if(commit)state->submitted=true;
         const QString code=!init.isEmpty()?init:commit?"window.cloudOrder?.step(true)":"window.cloudOrder?.step(false)";
         init.clear();
-        room->web->runJavaScript(code,[this,guard,token,state,commit,heading,description](QVariant v){
+        room->web->runJavaScript(code,[this,guard,token,state,fishBag,count,elapsedOrder,commit,heading,description](QVariant v){
             if(!guard||!guard->isActive()||token!=serial)return;
             state->busy=false;
-            const QString status=v.toString();
+            const auto reply=v.toMap();
+            const QString status=reply.isEmpty()?v.toString():reply.value("status").toString();
             if(commit&&v.isValid()&&(status=="ready"||status.isEmpty()))state->submitted=false;
             state->ready=status=="ready";
             if(status=="confirming"){
@@ -208,11 +222,25 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
                 return;
             }
             if(status=="confirmed"){message->setText("已确认，等待斗鱼回执…");return;}
-            if(status=="submitted"){message->setText("已请求赠送，正在等待平台确认…");return;}
+            if(status=="submitted"){OperationLog::write("gift.submitted",site,elapsedOrder.elapsed(),count);message->setText("已请求赠送，正在等待平台确认…");return;}
             if(state->ready||status=="preparing"||status.isEmpty())return;
             guard->stop();guard->deleteLater();
             setSending(false);
-            if(status.startsWith("库存已减少")||status.startsWith("余额已减少")||status.contains("赠送成功"))refresh();
+            if(fishBag){
+                const auto rows=QJsonValue::fromVariant(reply.value("bag"));
+                const bool verified=rows.isArray()&&reply.contains("remaining");
+                OperationLog::write(verified?"bag.verified":state->submitted?"bag.unverified":"bag.rejected",
+                                    site,elapsedOrder.elapsed(),count,verified?reply.value("remaining").toInt():-1);
+                const int scroll=list->horizontalScrollBar()->value();
+                if(verified)data.insert("bag",rows);
+                else data.remove("bag");
+                display();
+                list->horizontalScrollBar()->setValue(scroll);
+            }else{
+                const bool ok=status.startsWith("库存已减少")||status.startsWith("余额已减少")||status.contains("赠送成功");
+                OperationLog::write(ok?"gift.verified":"gift.stopped",site,elapsedOrder.elapsed(),count);
+                if(ok)refresh();
+            }
             message->setText(status);
         });
     });

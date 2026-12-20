@@ -1,3 +1,4 @@
+#include "OperationLog.h"
 #include "PlaybackBar.h"
 #include "PlayerCombo.h"
 #include <QAbstractItemView>
@@ -41,6 +42,7 @@ PlaybackBar::PlaybackBar(QHBoxLayout *bar,bool testing):QObject(bar),test(testin
         if(!current||n<0||quality->itemData(n).toString().isEmpty())return;
         ++revision;
         auto json=QJsonDocument(QJsonArray{quality->itemData(n).toString()}).toJson(QJsonDocument::Compact);
+        OperationLog::write("quality.request",index);
         quality->setItemText(n,"切换中…");
         quality->setToolTip("正在等待平台和视频画面更新");
         current->web->runJavaScript("window.cloudControls?.choose("+QString::fromUtf8(json)+"[0])");

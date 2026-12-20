@@ -1,2 +1,2 @@
 #pragma once
-#define CLOUDLIVE_VERSION "1.1.0"
+#define CLOUDLIVE_VERSION "1.1.1"

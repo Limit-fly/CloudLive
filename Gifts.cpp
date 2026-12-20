@@ -1,3 +1,4 @@
+#include "OperationLog.h"
 #include <QApplication>
 #include "Gifts.h"
 #include <QButtonGroup>
@@ -67,7 +68,7 @@ Gifts::Gifts(){
         header->addWidget(b);
         connect(b,&QPushButton::clicked,this,[this]{
             if(sending)return;
-            if(site==1&&room&&bag->isChecked()&&data.value("bag").toArray().isEmpty()){refresh();return;}
+            if(site==1&&room&&(bag->isChecked()||data.value("store").toArray().isEmpty())){refresh();return;}
             display();
         });
     }
@@ -151,7 +152,9 @@ void Gifts::refresh(){
     for(auto key:images.keys())if(images.object(key)->isNull())images.remove(key);
     revision=room->revision();
     elapsed.start();
-    timer.start(120);
+    const bool backpack=site==1&&bag->isChecked();
+    OperationLog::write(bag->isChecked()?"bag.open":"store.open",site);
+    timer.start(backpack?60:120);
     display();
     poll();
 }
@@ -186,7 +189,11 @@ void Gifts::poll(){
             room->web->runJavaScript("window.cloudGifts?.stop()");
             started=false;
         }
-        if(!result.value("store").toArray().isEmpty())timer.setInterval(450);
+        const bool inventory=result.value("bag").isArray();
+        const bool failed=result.value("bagError").toBool();
+        if((inventory||failed)&&!data.contains("bag")&&!data.contains("bagError"))
+            OperationLog::write(failed?"bag.read_failed":"bag.loaded",site,elapsed.elapsed(),result.value("bag").toArray().size());
+        if((site==1&&bag->isChecked())?(inventory||failed):!result.value("store").toArray().isEmpty())timer.setInterval(450);
         if(data!=result){
             const QString group=bag->isChecked()?"bag":"store";
             if(data.value(group)==result.value(group)&&!data.value(group).toArray().isEmpty()){
@@ -225,7 +232,8 @@ void Gifts::display(){
         item->setToolTip(Qt::convertFromPlainText(name+"    "+row.at(1).toString()+"\n单击选数量，双击直接送 1 个"));
     }
     selected();
-    if(!list->count())message->setText(bag->isChecked()&&values.isArray()?"平台未返回背包礼物":status);
+    if(!list->count())message->setText(!bag->isChecked()?status:data.value("bagError").toBool()?
+        "背包读取失败，请检查登录后刷新":values.isArray()?"背包暂无礼物":status);
     icons();
     QTimer::singleShot(0,this,&Gifts::icons);
 }

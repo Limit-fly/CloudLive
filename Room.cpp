@@ -1,3 +1,4 @@
+#include "OperationLog.h"
 #include "Room.h"
 #include "EmojiCache.h"
 #include <QFile>
@@ -14,6 +15,9 @@ QString scriptText(QString name){
     const auto source=QString::fromUtf8(f.readAll());
     scripts.insert(name,source);
     return source;
+}
+static int platformIndex(const QString &host){
+    return host==sites[0].host?0:host==sites[1].host?1:2;
 }
 Room::Room(int index,QWidget *parent):QWidget(parent),site(sites[index]){
     setAttribute(Qt::WA_NativeWindow);
@@ -49,9 +53,10 @@ void Room::prepare(){
     ready=true;
 
     web->runJavaScript(scriptText("player"));
+    if(site.host=="www.douyu.com")web->runJavaScript(scriptText("douyuBag"));
     web->runJavaScript(scriptText("webTheme")+";"+scriptText("chat"));
     web->runJavaScript(scriptText("emotes")+";"+scriptText("chatLimit")+";"+scriptText("chatFeed")+";"+scriptText("chatOverlay")+"("+scriptText("chatSend")+")");
-    const int index=site.host==sites[0].host?0:site.host==sites[1].host?1:2;
+    const int index=platformIndex(site.host);
     web->runJavaScript(EmojiCache::chatScript(EmojiCache::read(index)));
     web->runJavaScript(scriptText("controls"));
     web->runJavaScript("window.cloudPlayer?.watch(true)");
@@ -74,6 +79,7 @@ void Room::resizeEvent(QResizeEvent *e){
 void Room::stop(){
     if(!active)return;
     ++generation;
+    OperationLog::write("room.stop",platformIndex(site.host));
     active=playing=ready=false;
     hint->clearCover();
     timer.stop();
@@ -84,6 +90,7 @@ void Room::stop(){
 }
 void Room::start(Channel c){
     stop();
+    OperationLog::write("room.start",platformIndex(site.host));
     current=c;
     active=true;
     alternate=false;
@@ -132,6 +139,7 @@ void Room::poll(){
         }else{
             ++generation;
             timer.stop();
+            OperationLog::write("room.reconnect",platformIndex(site.host));
             playing=ready=false;
             reveal(false);
             web->stop();
@@ -171,6 +179,7 @@ void Room::poll(){
                 lastFrame=frames;
                 progress.restart();
                 if(!received&&frames>0){
+                    OperationLog::write("room.first_frame",platformIndex(site.host));
                     received=true;timer.setInterval(650);
                     if(watched)watched(current);
                 }

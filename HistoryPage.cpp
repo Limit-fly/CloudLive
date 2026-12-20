@@ -1,3 +1,4 @@
+#include "OperationLog.h"
 #include "WatchHistory.h"
 #include "Platform.h"
 #include <QScrollBar>
@@ -41,7 +42,9 @@ HistoryPage::HistoryPage(Catalog *owner):QWidget(owner),catalog(owner){
             });
             return;
         }
-        if(WatchHistory::clear(site))load();
+        const bool cleared=WatchHistory::clear(site);
+        OperationLog::write(cleared?"history.cleared":"history.clear_failed",site);
+        if(cleared)load();
         else summary->setText("清除失败，请检查目录写入权限");
     });
     col->addLayout(bar);
@@ -77,6 +80,7 @@ void HistoryPage::open(int platform){
     site=platform;cloud=false;load();
 }
 void HistoryPage::load(){
+    OperationLog::write("history.load",site);
     stop();
     next=pending=syncTicks=0;
     message.clear();

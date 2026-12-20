@@ -1,3 +1,4 @@
+#include "OperationLog.h"
 #include "Update.h"
 #include "Release.h"
 #include "Version.h"
@@ -136,6 +137,7 @@ public:
             task->deleteLater();
             setBusy(false);
             latest=task->result();
+            OperationLog::write(!latest.error.isEmpty()?"update.failed":latest.version.isEmpty()?"update.current":"update.available");
             if(!latest.error.isEmpty()){
                 if(user)show("检查更新失败",latest.error);
             }else if(latest.version.isEmpty()){

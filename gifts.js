@@ -5,7 +5,7 @@
  const abort=new AbortController(),result={path:location.pathname};
  let done=false,previous;
  function read(){
-   if(previous&&previous.store===result.store&&previous.balance===result.balance&&previous.bag===result.bag&&previous.done===done)return 'same';
+   if(previous&&previous.store===result.store&&previous.balance===result.balance&&previous.bag===result.bag&&previous.bagError===result.bagError&&previous.done===done)return 'same';
    previous={...result,done};
    return JSON.stringify(previous);
  }
@@ -123,21 +123,11 @@
      }),
      (async()=>{
        if(!window.cloudReadBag)return;
-       const button=await wait(()=>document.querySelector('.ToolbarGiftCard')&&document.querySelector('.ToolbarGiftArea-backpack'));
-       if(!button.textContent.includes('背包')||button.closest('a,form')||abort.signal.aborted)return;
-       const opened=!document.querySelector('.BackpackExpandPanel.is-show');
-       if(opened){button.click();await pause(2100);}
        try{
-         await wait(()=>{
-           const panel=document.querySelector('.BackpackExpandPanel.is-show');
-           if(!panel)return false;
-           const items=[...panel.querySelectorAll('.ToolbarBackpack-giftItem,.ToolBarBackpack-giftItem')];
-           if(!items.length&&!panel.querySelector('.ToolBarBackpack-giftEmpty')&&!/背包空空|暂无道具|背包为空|背包里还没有/.test(panel.textContent))return false;
-           result.bag=items.map(e=>[e.querySelector('.ToolbarBackpack-giftItem--name,.ToolBarBackpack-giftItem--name')?.textContent.trim(),
-             qty(e.querySelector('.ToolbarBackpack-giftItem--count,.ToolBarBackpack-giftItem--count')?.textContent.match(/\d+/)?.[0]),'',e.querySelector('img')?.src||'']).filter(x=>x[0]);
-           return true;
-         });
-       }finally{if(opened&&button.isConnected&&document.querySelector('.BackpackExpandPanel.is-show'))button.click()}
+         result.bag=await window.cloudDouyuBag.read(result.path,abort.signal);
+       }catch{
+         if(!abort.signal.aborted)result.bagError=true;
+       }
      })()
    ]);
  }

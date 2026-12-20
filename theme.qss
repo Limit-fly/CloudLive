@@ -1,5 +1,6 @@
 QWidget {background:#f6f7fa;color:#30333c;font:14px "Microsoft YaHei UI"}
 QLabel {color:#858895;font-size:12px}
+#appVersion {color:#be314b;background:#ffe8ee;border-radius:10px;padding:2px 7px;font-size:12px}
 #brand {color:#ed3648;font-size:23px;font-weight:bold}
 #site {color:#323440;font-size:14px;font-weight:bold}
 QPushButton,QComboBox,QLineEdit {background:white;border:1px solid #e7e8ee;border-radius:15px;padding:6px 10px}

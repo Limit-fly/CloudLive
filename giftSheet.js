@@ -20,7 +20,10 @@
  const item='.ToolbarBackpack-giftItem,.ToolBarBackpack-giftItem';
  const label='.ToolbarBackpack-giftItem--name,.ToolBarBackpack-giftItem--name';
  const inventory=e=>Number(e?.querySelector('.ToolbarBackpack-giftItem--count,.ToolBarBackpack-giftItem--count')?.textContent.match(/\d+/)?.[0]);
- const backpack=()=>[...q(box)?.querySelectorAll(item)||[]].filter(e=>nameMatch(e,label));
+ const backpack=()=>[...q(box)?.querySelectorAll(item)||[]].filter(e=>nameMatch(e,label)&&e.dataset.proptype+':'+e.dataset.propid===id);
+ const watch=new AbortController();
+ let receipt=null;
+ if(fish&&bag&&(!window.cloudDouyuBag||!/^\d+:\d+$/.test(id)))return '背包信息不完整，请刷新背包';
  const open=e=>{if(!opened&&e&&!e.closest('a,form')&&!/充值|购买|赠送|送出|投喂/.test(text(e))){opened=e;e.click()}};
  let opened=null,card=null,field=null,initial,hoverAt=0,assignedAt=0,attempted=false,reason='平台未提供可用的赠送入口';
  let charge,confirmation,confirmed=false,confirmedAt=0;
@@ -35,6 +38,7 @@
  const order=window.cloudOrder={pending:true};
  const finish=result=>{
    order.pending=false;
+   watch.abort();
    if(confirmation?.isConnected&&!confirmed)
      confirmation.querySelector('.SendGiftConfirm-cancel')?.click();
    if(card?.isConnected)for(const type of ['mouseout','mouseleave'])card.dispatchEvent(new MouseEvent(type,{bubbles:true}));
@@ -83,6 +87,7 @@
    if(fish&&bag){
      const n=inventory(card);
      if(!Number.isInteger(n)||n<count){reason='背包库存不足，未使用鱼翅';return}
+     if(n!==Number(price.split(' ').pop())){reason='库存已变化，请刷新背包';return}
      const panel=q('.BackpackInfoPanel');
      if(!visible(panel)||!text(panel).includes(name.replace(/\s/g,'')))return;
      if(/鱼翅|支付|购买|补差|充值|消耗金额/.test(text(panel))){reason='背包面板含付费提示，已停止';return}
@@ -182,10 +187,7 @@
      }
      if(charge&&wallet(charge.unit)===initial-charge.expected)
        return finish('余额已减少 '+charge.expected/100+' '+charge.unit+'，请在平台核对记录');
-     if(fish&&bag&&q(box)){
-       const n=inventory(backpack()[0]);
-       if(n===initial-count)return finish('库存已减少 '+count+' 个');
-     }
+     if(fish&&bag)return receipt?finish(receipt):'';
      if(confirmedAt&&Date.now()-confirmedAt>9000)return finish('已确认，未收到平台回执，请核对记录勿重复提交');
      const hint=all('[role=alert],.bl-message,[class*=toast i],.dy-Message-custom-content,.Message-content,.dy-Message-notice-content,[class*="GiftError"],[class*="GiftToast"]').filter(visible).map(text).find(t=>/赠送成功|赠送失败|余额不足|鱼翅不足|赠送受限|消费限额|请勿频繁|操作频繁|登录后|已过期|库存不足|请先登录/.test(t));
      return hint?finish(hint.slice(0,50)):'';
@@ -196,10 +198,15 @@
    if(card!==next){card=next;hoverAt=0;lastButton=null;field=null}
    if(!hoverAt||Date.now()-hoverAt>1600){hoverAt=Date.now();hover(card);return ''}
    const button=prepare();
-   if(!enabled(button)||Date.now()-assignedAt<200){lastButton=null;return ''}
+   if(!enabled(button)||Date.now()-assignedAt<(fish&&bag?80:200)){lastButton=null;return ''}
    if(!commit||button!==lastButton){lastButton=button;return 'ready'}
    // Commit at most once. No retries, no clicks on a secondary confirmation or payment.
    attempted=true;button.click();
+   if(fish&&bag){
+     window.cloudDouyuBag.reconcile(path,id,name,initial,count,watch.signal).then(value=>{
+       if(order.pending&&window.cloudOrder===order)receipt=value;
+     }).catch(()=>{receipt={status:'背包读取失败，请刷新核对，勿重复赠送',unverified:true}});
+   }
    return 'submitted';
  };
  return 'preparing';

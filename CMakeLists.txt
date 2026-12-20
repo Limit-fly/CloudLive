@@ -8,7 +8,7 @@ set(SDK "${CMAKE_SOURCE_DIR}/build/compat/sdk/build/native")
 add_executable(CloudLive WIN32
     CloudLive.rc main.cpp Stage.cpp RoomChat.cpp EmojiPicker.cpp EmojiCache.cpp ChatCheck.cpp Account.cpp Identity.cpp PlaybackBar.cpp Gifts.cpp GiftPopup.cpp Checkout.cpp Room.cpp Platform.cpp Smoke.cpp Catalog.cpp Following.cpp
     Tile.cpp Categories.cpp SessionStore.cpp SessionCheck.cpp AccountCheck.cpp
-    Browser.cpp LoginQr.cpp LoginPopup.cpp LoginCheck.cpp Http.cpp WatchHistory.cpp HistoryPage.cpp Update.cpp Release.cpp assets.qrc
+    Browser.cpp LoginQr.cpp LoginPopup.cpp LoginCheck.cpp Http.cpp WatchHistory.cpp HistoryPage.cpp OperationLog.cpp Update.cpp Release.cpp assets.qrc
 )
 target_compile_features(CloudLive PRIVATE cxx_std_17)
 target_compile_options(CloudLive PRIVATE /utf-8)
