@@ -53,6 +53,10 @@ Windows 多平台直播播放器，支持哔哩哔哩、斗鱼和抖音。可单
 
 ## 播放回归
 
+运行 `CloudLive.exe --playback-check` 可用当前登录状态做低音量联网回归。会实际进入直播间、切换清晰度并短时测试多屏播放，平台可能保留最后选择的档位。测试不写入本机观看历史，预览图仅在内存中检测，结果写入工作目录下的 `build/playback-check.log`。声音标记只表示 WebView2 报告有音频输出，安静片段可能为零。
+
+运行 `node verify-player.js` 离线验证三站视频层遮挡、显示恢复、丢帧计数、手动暂停、视频节点替换和斗鱼、B 站语音房的背景及麦位显示。正式版操作日志中的 `catalog.visible` 和 `room.first_frame` 分别记录列表准备完成和首次检测到可见视频帧的毫秒数。遇到画面异常时，可按时间查找 `room.video_repair`、`room.video_restored` 和 `room.video_retry`。抖音进房时若播放器持续报告解码失败，软件会自动重试一次，日志中可查看 `room.decode_error` 和 `room.decode_retry`。
+
 在项目根目录运行 `app\CloudLive.exe --soak`，用隔离测试会话依次切换三个平台各两个直播间，检查播放器、礼物条、会员窗口和多屏。记录在 `build/soak.log`，其中时间单位为毫秒，播放状态按 B 站 1、斗鱼 2、抖音 4 相加。测试不会点击平台的支付或确认赠送按钮。`--account-check` 使用现有登录状态，验证原画、返回房间，并尝试打开斗鱼的数量框后关闭。
 
 `app\CloudLive.exe --exercise` 使用隔离会话验证手动暂停、模拟帧计数停滞后的恢复，以及分类与翻页按钮。记录在 `build/exercise.log`。Qt 窗口截图不包含原生 WebView2 视频，确认播放需看帧数增长。
@@ -72,6 +76,12 @@ Windows 7 SP1 需要预装 WebView2 109。该内核已停止安全更新，建�
 ## 我的关注
 
 各平台选台页都有“关注”。登录后点开即可同步本平台的关注列表。“正在直播”位于首位，显示开播人数，点击卡片进入直播。“暂未开播”单独列出，卡片不可播放。若当前没有正在直播的主播，会先展开未开播分组。每页最多 15 张，点“刷新列表”重新同步。数据只涵盖平台直播关注接口及登录页面返回的账号，不一定包含从未开播的账号。返回不全时可能显示“部分关注”。
+
+## 切换与加载
+
+切换到已浏览的分类会先显示内存中的房间列表。若列表尚未加载完整或已超过一分钟，会同时刷新。手动点击“刷新列表”可立即重查。切换单屏标签会停止上个房间的播放，返回时重新连接。
+
+进入直播间时，播放器会等待可见的视频帧再按原静音设置播放声音。若画面异常，软件会先尝试恢复当前视频层，再按需重连。手动暂停不会触发自动重连。遇到持续无画面时，可点“重试”，并在操作日志里查看对应时间的记录。
 
 ## 全屏播放
 
@@ -121,7 +131,7 @@ CloudLive.exe --account-check 会使用实际应用账号查询昵称和关注�
 
 ## 开发与验证
 
-本机记录读写及开播状态判断位于 WatchHistory.cpp，分区、账号历史和清除确认位于 HistoryPage.cpp。打包时准备 Python 3 和 Inno Setup 6.7，设置环境变量 ISCC 指向 ISCC.exe，或将其加入 PATH，运行 python package.py。构建脚本只打包列明的程序、依赖、说明和第三方许可。dist 目录内包含同一程序的安装版、绿色版和校验文件。
+本机记录读写及开播状态判断位于 WatchHistory.cpp，分区、账号历史和清除确认位于 HistoryPage.cpp。打包时准备 Python 3 和 Inno Setup 6.7，设置环境变量 ISCC 指向 ISCC.exe，或将其加入 PATH，运行 build.cmd 后再运行 python package.py。可选的本地配置 .local-install 填写已有安装目录的绝对路径，打包完成后将同步程序和两份说明文件。构建脚本只打包列明的程序、依赖、说明和第三方许可。dist 目录内包含同一程序的安装版、绿色版和校验文件。
 
 在源码目录运行 build.cmd，生成 app/CloudLive.exe。将 Qt 5.15.2 MSVC2019 x64 的 qtbase、qtimageformats 解压至 build/compat 下，确保 5.15.2/msvc2019_64/bin 可用。将 Microsoft.Web.WebView2 1.0.1518.46 NuGet 包解压至 build/compat/sdk。按本机安装位置调整脚本中的 Visual Studio、Qt、CMake 和 Ninja 路径。
 

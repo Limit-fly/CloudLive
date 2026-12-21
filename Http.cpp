@@ -6,14 +6,35 @@
 
 // Use Windows TLS and proxy configuration. Directory and thumbnail requests
 // never send ambient browser cookies or credentials.
+namespace {
+// Let the Windows HTTP stack reuse connections on each worker. A failed
+// request discards its session so a retry can pick up changed proxy settings.
+struct WorkerSession {
+    HINTERNET handle=nullptr;
+    void reset(){
+        if(handle)InternetCloseHandle(handle);
+        handle=nullptr;
+    }
+    ~WorkerSession(){reset();}
+    HINTERNET get(){
+        if(!handle){
+            handle=InternetOpenW(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/109.0.0.0 Safari/537.36",
+                INTERNET_OPEN_TYPE_PRECONFIG,nullptr,nullptr,0);
+            if(handle){
+                DWORD timeout=10000;
+                InternetSetOptionW(handle,INTERNET_OPTION_CONNECT_TIMEOUT,&timeout,sizeof(timeout));
+                InternetSetOptionW(handle,INTERNET_OPTION_RECEIVE_TIMEOUT,&timeout,sizeof(timeout));
+            }
+        }
+        return handle;
+    }
+};
+}
 QByteArray download(QUrl url,QString origin){
     if(url.scheme()!="https")return {};
-    auto session=InternetOpenW(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/109.0.0.0 Safari/537.36",
-        INTERNET_OPEN_TYPE_PRECONFIG,nullptr,nullptr,0);
+    thread_local WorkerSession connection;
+    auto session=connection.get();
     if(!session)return {};
-    DWORD timeout=10000;
-    InternetSetOptionW(session,INTERNET_OPTION_CONNECT_TIMEOUT,&timeout,sizeof(timeout));
-    InternetSetOptionW(session,INTERNET_OPTION_RECEIVE_TIMEOUT,&timeout,sizeof(timeout));
     auto headers=("Referer: "+origin+"\r\n").toStdWString();
     auto request=InternetOpenUrlW(session,url.toString(QUrl::FullyEncoded).toStdWString().c_str(),
         headers.c_str(),DWORD(headers.size()),INTERNET_FLAG_RELOAD|INTERNET_FLAG_NO_COOKIES|INTERNET_FLAG_NO_AUTH|
@@ -23,14 +44,16 @@ QByteArray download(QUrl url,QString origin){
         DWORD code=0,len=sizeof(code);
         if(HttpQueryInfoW(request,HTTP_QUERY_STATUS_CODE|HTTP_QUERY_FLAG_NUMBER,&code,&len,nullptr)&&code==200){
             char block[32768];DWORD got=0;
-            while(InternetReadFile(request,block,sizeof(block),&got)&&got){
+            for(;;){
+                if(!InternetReadFile(request,block,sizeof(block),&got)){out.clear();break;}
+                if(!got)break;
                 out.append(block,int(got));
                 if(out.size()>8*1024*1024){out.clear();break;}
             }
         }
         InternetCloseHandle(request);
     }
-    InternetCloseHandle(session);
+    if(!request)connection.reset();
     return out;
 }
 void Catalog::get(const QUrl &url,std::function<void(QByteArray)> callback,bool retry){
@@ -50,7 +73,9 @@ void Catalog::get(const QUrl &url,std::function<void(QByteArray)> callback,bool 
     // A stalled thumbnail batch must not block the next directory request.
     static QThreadPool directoryPool;
     auto pool=directory?&directoryPool:QThreadPool::globalInstance();
-    w->setFuture(QtConcurrent::run(pool,download,url,sites[site].resolve().toString()));
+    w->setFuture(QtConcurrent::run(pool,[url,origin=sites[site].resolve().toString(),stop=cancelled]{
+        return stop->load()?QByteArray():download(url,origin);
+    }));
 }
 
 

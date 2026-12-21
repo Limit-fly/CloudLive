@@ -55,7 +55,8 @@ int main(int argc,char **argv){
     auto path=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     if(path.isEmpty())return 10;
     const QByteArray option=argc==2?QByteArray(argv[1]):QByteArray();
-    const bool accountCheck=option=="--account-check"||option=="--identity-check";
+    const bool playbackCheck=option=="--playback-check";
+    const bool accountCheck=playbackCheck||option=="--account-check"||option=="--identity-check";
     const bool sessionCheck=option=="--session-write"||option=="--session-read";
     const bool networkTest=option=="--audit"||option=="--audit-switch";
 
@@ -278,6 +279,21 @@ int main(int argc,char **argv){
     }
     bool singleChat=true;
     bool overlayChat=!test&&config.value("chat/overlay",true).toBool();
+    auto updateRoomLabel=[&]{
+        if(picker>=0)return;
+        for(int i:stage->order){
+            if(stage->rooms[i]->pictureWarning){
+                label->setText(sites[i].name+" · 画面持续偏黑，请选中该直播间并点击「重试」刷新");
+                return;
+            }
+            if(stage->rooms[i]->audioWarning){
+                label->setText(sites[i].name+" · 声音异常，请选中该直播间并点击「重试」刷新");
+                return;
+            }
+        }
+        label->setText(sites[lead].name+"   /   "+last[lead].title);
+    };
+    for(int i=0;i<3;i++)stage->rooms[i]->playbackStatusChanged=updateRoomLabel;
     auto render=[&]{
         const bool multi=tab==3;
         fullscreen.setPlaying(picker<0);
@@ -330,7 +346,7 @@ int main(int argc,char **argv){
             return;
         }
         cat->cancel();
-        label->setText(sites[lead].name+"   /   "+last[lead].title);
+        updateRoomLabel();
         label->setToolTip(label->text().toHtmlEscaped());
         for(int i:order){
             auto r=stage->rooms[i];
@@ -540,8 +556,28 @@ int main(int argc,char **argv){
         });
     });
     QObject::connect(retry,&QPushButton::clicked,[&]{stage->rooms[lead]->retry();render();});
-    window.showMaximized();
+    if(playbackCheck){
+        overlayChat=true;
+        window.setAttribute(Qt::WA_ShowWithoutActivating);
+        window.resize(1200,740);
+        window.show();
+    }else window.showMaximized();
     instance.attach(&window);
+    if(playbackCheck){
+        extern void runPlaybackCheck(Catalog*,Room**,QComboBox*,std::function<void(int)>);
+        mute->setChecked(false);
+        runPlaybackCheck(cat,stage->rooms,window.findChild<QComboBox*>("quality"),[&](int i){
+            if(i==3){
+                enabled.clear();
+                for(int j=0;j<3;j++)if(!last[j].id.isEmpty())enabled.append(j);
+                if(!enabled.isEmpty())select(3);
+            }else{
+                resume[i]=false;
+                tabs.button(i)->click();
+            }
+        });
+        return app.exec();
+    }
     if(option=="--identity-check"){
         QDir().mkpath("build");
         QFile f("build/identity-check.log");f.open(QFile::WriteOnly);f.close();

@@ -3,7 +3,7 @@
  let enabled=false, below=false, panel=null,collapsed=false;
  const style=document.createElement("style");
  style.textContent=`
- html.cloud-watch body *:not(#cloud-chat-overlay):not(#cloud-comments):not(#cloud-comments *):not([data-cloud-video]):not([data-cloud-chat]):not([data-cloud-chat] *){visibility:hidden!important}
+ html.cloud-watch body *:not(#cloud-chat-overlay):not(#cloud-comments):not(#cloud-comments *):not([data-cloud-video]):not([data-cloud-picture]):not([data-cloud-picture] *):not([data-cloud-chat]):not([data-cloud-chat] *){visibility:hidden!important}
  html.cloud-watch #cloud-chat-overlay[data-cloud-layer]{
    position:fixed!important;inset:0 0 auto auto!important;box-sizing:border-box!important;
    display:flex!important;flex-direction:column!important;gap:8px!important;
@@ -13,6 +13,7 @@
    border:0!important;margin:0!important;overflow:hidden!important;
    background:transparent!important;color:white!important;z-index:2147483647!important;
  }
+ html.cloud-watch body :is(#video-background-proxy-holder,#multi-voice-index)[data-cloud-picture][data-cloud-layer],
  html.cloud-watch body video[data-cloud-video][data-cloud-layer]{
    width:calc(100vw - var(--chat-width,0px))!important;
    min-width:0!important;max-width:calc(100vw - var(--chat-width,0px))!important;right:auto!important;

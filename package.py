@@ -16,6 +16,16 @@ files = ['CloudLive.exe', 'WebView2Loader.dll', 'platforms/qwindows.dll',
 files += ['Qt5'+x+'.dll' for x in ('Core','Gui','Widgets','Network','Concurrent')]
 files += ['imageformats/q'+x+'.dll' for x in ('gif','jpeg','ico','webp')]
 source = {f: root/'app'/f for f in files}
+source['CloudLive.exe'] = root/'build/player/CloudLive.exe'
+exe = source['CloudLive.exe']
+if not exe.exists() or any(p.stat().st_mtime_ns > exe.stat().st_mtime_ns
+        for pattern in ('*.cpp', '*.h', '*.js', '*.qss', 'assets.qrc', 'CMakeLists.txt')
+        for p in root.glob(pattern) if not p.name.startswith('verify-')):
+    raise RuntimeError('Run build.cmd before packaging')
+objects = root/'build/player/CMakeFiles/CloudLive.dir'
+header_time = max(p.stat().st_mtime_ns for p in root.glob('*.h'))
+if any(p.stat().st_mtime_ns < header_time for p in objects.glob('*.cpp.obj')):
+    raise RuntimeError('Stale objects detected. Run build.cmd for a clean build.')
 for name in ['README.md','使用说明.md','licenses/GPLv3.txt','licenses/LGPLv3.txt',
              'licenses/Qt.txt','licenses/WebView2-LICENSE.txt','licenses/WebView2-NOTICE.txt']:
     source[name] = root/name
@@ -41,3 +51,6 @@ with (dist/'SHA256SUMS.txt').open('w',encoding='utf-8',newline='\n') as out:
     for file in [package, dist/'CloudLive-Setup-x64.exe']:
         print(hashlib.sha256(file.read_bytes()).hexdigest(),file.name,sep='  ',file=out)
         print(file.name,file.stat().st_size)
+
+from sync_install import sync
+sync(bundle)

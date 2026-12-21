@@ -1,4 +1,6 @@
 build/
+.local-install
+__pycache__/
 app/
 CloudLive-Windows-x64.zip
 *.log

@@ -3,6 +3,7 @@
  const $=s=>document.querySelector(s);
  const bili=location.host==='live.bilibili.com', fish=location.host==='www.douyu.com';
  const clean=e=>e?.textContent.trim().replace(/\s+/g,' ')||'';
+ let lastWake=-Infinity,pictureCheck=false;
  let choices=[],selected='',wanted='',deadline=0,refresh=0;
  let request=null,failed='',lastClick=0;
  const canonical=s=>s.replace(/[（(]高帧率[）)]/g,'').replace(/\s/g,'').replace(/^自动.*/,'自动');
@@ -22,7 +23,13 @@
    if(!s||canonical(selected)!==canonical(wanted)){request.first=null;return}
    const target=canonical(wanted),known=sizes.get(target);
    const explicit=target.match(/^(\d{3,4})[pP]/);
-   if((explicit&&Math.abs(Math.min(s.w,s.h)-Number(explicit[1]))>16)||
+   // Bilibili's source tier may exceed its nominal height on non-16:9 streams.
+   // Never accept a smaller frame for a higher requested tier.
+   const shortEdge=Math.min(s.w,s.h);
+   const mismatch=explicit&&(bili&&target.includes('原画')
+     ?shortEdge<Number(explicit[1])-16
+     :Math.abs(shortEdge-Number(explicit[1]))>16);
+   if(mismatch||
       (known&&known!==s.w+'x'+s.h&&s.w===request.old?.w&&s.h===request.old?.h)){
      request.first=null;return;
    }
@@ -32,6 +39,7 @@
    }
    const changed=s.v!==request.old?.v||s.w!==request.old?.w||s.h!==request.old?.h;
    if(s.frames>first.frames+2&&now-first.at>=(changed?600:3000)){
+     pictureCheck=true;
      sizes.set(target,s.w+'x'+s.h);
      request=null;wanted='';failed='';
    }
@@ -72,6 +80,15 @@
  function inspect(){
    let rows=discover();
    if(!rows.length){
+     // Douyu mounts the rate menu lazily on the player container, which may
+     // be several seconds later than the first frame.
+     if(fish&&performance.now()-lastWake>750){
+       lastWake=performance.now();
+       for(const node of document.querySelectorAll('#room-html5-player,#__h5player,#__h5player [class*="video-container-"],video[data-cloud-video]')){
+         for(const type of ['mouseenter','mouseover','mousemove','pointermove'])
+           node.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:310,clientY:320,view:window}));
+       }
+     }
      $('[data-cloud-video]')?.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:200,clientY:200}));
      hover($(bili?'.quality-wrap':fish?'[class^="rate-"]':'.QualitySwitchNewPlugin'));
      if(bili)hover($('.selected-qn'));
@@ -146,6 +163,7 @@
     observer.observe(chat,{childList:true,subtree:true});
  }
  window.cloudControls={
+   takePictureCheck(){const needed=pictureCheck;pictureCheck=false;return needed;},
    configure(volume,on){window.cloudPlayer.volume(volume/100);enabled=on;sync()},
    choose(title){
      const old=sample();
@@ -154,7 +172,7 @@
      request={old,clicks:0,first:null};open();
    },
    state(){
-     if(!choices.length)open();else discover();
+     if(!choices.length){inspect();open()}else discover();
      const s=sample();
      return [choices,selected,wanted,[s?.w||0,s?.h||0,failed]];
    }

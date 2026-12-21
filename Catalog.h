@@ -8,6 +8,8 @@
 #include <QButtonGroup>
 #include <QHBoxLayout>
 #include <functional>
+#include <atomic>
+#include <memory>
 
 class HistoryPage;
 struct Channel {
@@ -77,11 +79,16 @@ private:
     QPushButton *prev;
     QList<Channel> list;
     QHash<QString,QList<Channel>> cache;
+    QHash<QString,QElapsedTimer> refreshed;
+    QList<Channel> incoming;
+    QElapsedTimer loading;
+    bool painted=false;
     QString key;
     void fetch();
     void inspect();
     void showPage();
     void complete(QList<Channel> result);
+    std::shared_ptr<std::atomic_bool> cancelled=std::make_shared<std::atomic_bool>(false);
     void cancelRequests();
     void get(const QUrl &url,std::function<void(QByteArray)> callback,bool retry=false);
 };

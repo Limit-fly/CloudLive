@@ -6,10 +6,19 @@ set(CMAKE_AUTORCC ON)
 set(SDK "${CMAKE_SOURCE_DIR}/build/compat/sdk/build/native")
 
 add_executable(CloudLive WIN32
-    CloudLive.rc main.cpp Fullscreen.cpp FullscreenControls.cpp Stage.cpp RoomChat.cpp EmojiPicker.cpp EmojiCache.cpp ChatCheck.cpp Account.cpp Identity.cpp PlaybackBar.cpp Gifts.cpp GiftPopup.cpp Checkout.cpp Room.cpp Platform.cpp Smoke.cpp Catalog.cpp Following.cpp
+    CloudLive.rc main.cpp Fullscreen.cpp FullscreenControls.cpp Stage.cpp RoomChat.cpp EmojiPicker.cpp EmojiCache.cpp ChatCheck.cpp Account.cpp Identity.cpp PlaybackBar.cpp Gifts.cpp GiftPopup.cpp Checkout.cpp Room.cpp Platform.cpp PlaybackCheck.cpp Smoke.cpp Catalog.cpp Following.cpp
     Tile.cpp Categories.cpp SessionStore.cpp SessionCheck.cpp AccountCheck.cpp
     Browser.cpp LoginQr.cpp LoginPopup.cpp LoginCheck.cpp Http.cpp WatchHistory.cpp HistoryPage.cpp OperationLog.cpp Update.cpp Release.cpp assets.qrc
 )
+# Localized MSVC /showIncludes can be misread by Ninja. Keep project headers
+# explicit so a layout change never leaves callers allocating an older type.
+file(GLOB cloud_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+get_target_property(cloud_sources CloudLive SOURCES)
+foreach(source IN LISTS cloud_sources)
+    if(source MATCHES "[.]cpp$")
+        set_property(SOURCE "${source}" APPEND PROPERTY OBJECT_DEPENDS "${cloud_headers}")
+    endif()
+endforeach()
 target_compile_features(CloudLive PRIVATE cxx_std_17)
 target_compile_options(CloudLive PRIVATE /utf-8)
 target_compile_definitions(CloudLive PRIVATE WINVER=0x0601 _WIN32_WINNT=0x0601 NOMINMAX)

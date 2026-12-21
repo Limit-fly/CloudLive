@@ -23,12 +23,22 @@ public:
     bool prepared()const{return ready;}
     int revision()const{return generation;}
     bool playing=false,active=false;
+    bool audioWarning=false,pictureWarning=false;
+    std::function<void()> playbackStatusChanged;
     QWebView *web;
     Channel current;
 private:
     Platform site;
     int generation=0,restarts=0;
-    QElapsedTimer progress,stable;
+    QElapsedTimer progress,stable,opening,missing,decodeFailure;
+    bool repaired=false,audioRetried=false;
+    QElapsedTimer silentFor;
+    double audioBytes=0;
+    void monitorAudio(const QVariantList &stats);
+    void resetAudio();
+    int pictureToken=0;
+    void checkPicture(int token,int attempt=0);
+    void setPictureWarning(bool on);
     bool received=false,probePending=false;
     int volume=80;
     bool comments=false,fill=false;

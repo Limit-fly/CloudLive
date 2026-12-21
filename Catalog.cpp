@@ -1,4 +1,5 @@
 #include "Catalog.h"
+#include "OperationLog.h"
 #include "WatchHistory.h"
 #include "Room.h"
 
@@ -60,7 +61,7 @@ Catalog::Catalog(QWidget *parent):QWidget(parent){
     for(auto b:{refresh,prev,next})foot->addWidget(b);
     connect(prev,&QPushButton::clicked,this,[this]{turnPage(-1);});
     connect(next,&QPushButton::clicked,this,[this]{turnPage(1);});
-    connect(refresh,&QPushButton::clicked,this,[this]{if(term.isEmpty())cache.remove(key);fetch();});
+    connect(refresh,&QPushButton::clicked,this,[this]{if(term.isEmpty())refreshed.remove(key);fetch();});
     reader=new QWebView;
     reader->muteReader();
     // A directory has no playback surface. Park its native window outside the viewport.
@@ -99,7 +100,8 @@ void Catalog::wheelEvent(QWheelEvent *event){
 }
 void Catalog::cancelRequests(){
     ++epoch;
-
+    cancelled->store(true);
+    cancelled=std::make_shared<std::atomic_bool>(false);
 }
 void Catalog::cancel(){
     history->stop();
@@ -180,6 +182,9 @@ void Catalog::finishSearch(){
 void Catalog::fetch(){
     cancel();
     wheelUnits=ticks=page=0;
+    loading.start();
+    painted=false;
+    incoming.clear();
     list.clear();
     online.clear();offline.clear();loadedFollows=partial=false;
     groups->hide();
@@ -195,16 +200,24 @@ void Catalog::fetch(){
         reader->setUrl(QUrl(urls[site]));timer.start(350);return;
     }
     if(selected[site]<0){following();return;}
-    if(cache.contains(key)){complete(cache.value(key));return;}
+    // A room can be opened before the directory finishes scrolling. Reuse its
+    // visible page immediately, but still complete partial or aged snapshots.
+    list=cache.value(key);
     showPage();
-    for(auto tile:tiles)tile->setProperty("loading",true);
-    state->setText("正在获取"+sites[site].name+"直播间…");
+    if(!list.isEmpty()){
+        if(refreshed.contains(key)&&refreshed.value(key).elapsed()<60000)return;
+        state->setText(state->text()+"  ·  正在刷新");
+    }else{
+        for(auto tile:tiles)tile->setProperty("loading",true);
+        state->setText("正在获取"+sites[site].name+"直播间…");
+    }
     auto id=directory[site][selected[site]].key;
     if(site==1||(site==0&&id=="all")){
         QTimer::singleShot(16000,this,[this,v=epoch]{
             if(v!=epoch)return;
-            complete({});
-            state->setText("获取直播间超时，请刷新列表或切换分类");
+            cancel();
+            showPage();
+            state->setText(list.isEmpty()?"获取直播间超时，请刷新列表或切换分类":"刷新超时，仍显示上次载入的直播间");
         });
     }
     if(site==0&&id=="all"){
@@ -240,10 +253,10 @@ void Catalog::fetch(){
         });
     }else{
         auto url=site==0?"https://live.bilibili.com/p/eden/area-tags?parentAreaId="+id:"https://live.douyin.com/categorynew/4_"+id;
-        QTimer::singleShot(80,this,[this,url,version=epoch]{
+        QTimer::singleShot(0,this,[this,url,version=epoch]{
             if(version!=epoch)return;
             reader->setUrl(QUrl(url));
-            timer.start(300);
+            timer.start(125);
         });
     }
 }
@@ -251,22 +264,29 @@ void Catalog::inspect(){
     bool searching=!term.isEmpty();
     if(searching&&ticks>=36){finishSearch();return;}
     if(!searching&&selected[site]<0){inspectFollowing();return;}
-    if(++ticks>52){complete(list);return;}
+    ++ticks;
+    if(!searching){
+        if(loading.elapsed()>15600){complete(incoming);return;}
+        if(ticks==16)timer.setInterval(300);
+    }
     const QStringList hosts={"search.bilibili.com","www.douyu.com","www.douyin.com"};
     if(reader->url().host()!=(searching?hosts[site]:sites[site].host))return;
-    reader->runJavaScript(scriptText(searching?"search":"catalog"),[guard=QPointer<Catalog>(this),this,version=epoch](QVariant result){
+    const auto script=searching?scriptText("search"):
+        "location.origin==='https://"+sites[site].host+"' ? ("+scriptText("catalog").trimmed()+") : null";
+    reader->runJavaScript(script,[guard=QPointer<Catalog>(this),this,version=epoch](QVariant result){
         if(!guard||version!=epoch||!timer.isActive())return;
+        auto &target=term.isEmpty()?incoming:list;
         auto rows=QJsonDocument::fromJson(result.toString().toUtf8()).array();
         for(auto row:rows){
             auto obj=row.toObject();
             QString id=obj["id"].toString();
             if(!QRegularExpression("^[0-9]{2,20}$").match(id).hasMatch())continue;
-            auto existing=std::find_if(list.begin(),list.end(),[&](const Channel &c){return c.id==id;});
-            if(existing!=list.end()){
+            auto existing=std::find_if(target.begin(),target.end(),[&](const Channel &c){return c.id==id;});
+            if(existing!=target.end()){
                 if(!obj["cover"].toString().isEmpty())existing->cover=obj["cover"].toString();
                 continue;
             }
-            list.append(Channel{id,obj["title"].toString(),obj["author"].toString(),obj["cover"].toString()});
+            target.append(Channel{id,obj["title"].toString(),obj["author"].toString(),obj["cover"].toString()});
         }
         if(!term.isEmpty()){
             if(!list.isEmpty()&&ticks>=11)finishSearch();
@@ -274,17 +294,29 @@ void Catalog::inspect(){
         }
         // Paint the first page immediately while the directory reader scrolls for more.
         // Slow pages used to be cached permanently after returning just 15 cards.
-        if(list.size()>=2*PageSize||(ticks>=27&&list.size()>=PageSize)){
-            complete(list);
-        }else if(list.size()>=PageSize&&tiles[0]->item.id.isEmpty()){
+        if(incoming.size()>=2*PageSize||(loading.elapsed()>=8100&&incoming.size()>=PageSize)){
+            complete(incoming);
+        }else if(incoming.size()>=PageSize&&list.isEmpty()){
+            list=incoming;
+            cache.insert(key,list);
+            refreshed.remove(key);
             showPage();
         }
     });
 }
 void Catalog::complete(QList<Channel> result){
     cancel();
+    if(term.isEmpty()&&result.isEmpty()&&!list.isEmpty()){
+        showPage();
+        state->setText("刷新未返回数据，仍显示上次载入的直播间");
+        return;
+    }
     list=result;
-    if(term.isEmpty()&&!list.isEmpty())cache.insert(key,list);
+    if(term.isEmpty()&&!list.isEmpty()){
+        cache.insert(key,list);
+        refreshed[key].start();
+    }
+    page=qMin(page,qMax(0,(list.size()-1)/PageSize));
     showPage();
 }
 int Catalog::imageCount() const{
@@ -293,6 +325,10 @@ int Catalog::imageCount() const{
 }
 void Catalog::showPage(){
     cancelRequests();
+    if(!painted&&!list.isEmpty()&&loading.isValid()){
+        painted=true;
+        OperationLog::write("catalog.visible",site,loading.elapsed(),list.size());
+    }
     int count=(list.size()+PageSize-1)/PageSize;
     prev->setEnabled(page>0);
     next->setEnabled(page+1<count);
@@ -314,7 +350,7 @@ void Catalog::showPage(){
         if(url.scheme()!="https"||!(host.endsWith(".hdslb.com")||host.endsWith(".douyucdn.cn")||host.endsWith(".douyinpic.com")||host.endsWith(".byteimg.com")||host.endsWith(".douyincdn.com")||host.endsWith(".douyustatic.com")||host.endsWith(".douyinstatic.com")))continue;
         if(QPixmapCache::find(t->item.cover,&t->cover))continue;
         // A quick wheel gesture can pass several pages. Load only the settled page.
-        QTimer::singleShot(110,this,[this,t,url,version=epoch]{
+        QTimer::singleShot(page==0?0:90,this,[this,t,url,version=epoch]{
           if(version!=epoch)return;
           get(url,[t](QByteArray data){
             QPixmap image;

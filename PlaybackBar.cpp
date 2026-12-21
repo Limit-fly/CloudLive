@@ -141,7 +141,7 @@ void PlaybackBar::updateMenu(){
         auto tip=QString("平台档位  %1").arg(selected.isEmpty()?"读取中":selected);
         if(info.value(0).toInt()>0)tip+=QString("\n视频分辨率  %1 × %2").arg(info[0].toInt()).arg(info[1].toInt());
         if(!wanted.isEmpty())tip+="\n正在切换  "+wanted;
-        if(!failed.isEmpty())tip+="\n未能确认  "+failed+"，请重新选择";
+        if(!failed.isEmpty())tip+="\n未能确认  "+failed+"，请重新选择或点击「重试」刷新直播间";
         quality->setToolTip(tip);
     });
 }

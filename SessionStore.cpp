@@ -4,11 +4,17 @@
 #include <qt_windows.h>
 
 namespace {
-QString protectOne(const QString &path){
+QString protectOne(const QString &path,bool transient=false){
     const auto native=QDir::toNativeSeparators(path);
     const auto p=reinterpret_cast<LPCWSTR>(native.utf16());
     const DWORD attrs=GetFileAttributesW(p);
-    if(attrs==INVALID_FILE_ATTRIBUTES)return QString("无法访问会话目录或文件 (%1)").arg(GetLastError());
+    if(attrs==INVALID_FILE_ATTRIBUTES){
+        const auto code=GetLastError();
+        // Chromium may delete a temporary file between enumeration and inspection.
+        // Only tolerate missing children under an already protected directory.
+        if(transient&&(code==ERROR_FILE_NOT_FOUND||code==ERROR_PATH_NOT_FOUND))return {};
+        return QString("无法访问会话目录或文件 (%1)").arg(code);
+    }
     if(attrs&FILE_ATTRIBUTE_REPARSE_POINT)return "会话路径包含重解析点";
     if(attrs&FILE_ATTRIBUTE_ENCRYPTED)return {};
     if(!(attrs&FILE_ATTRIBUTE_DIRECTORY)){
@@ -27,7 +33,7 @@ QString protectOne(const QString &path){
 }
 
 QString protectTree(const QString &path){
-    auto error=protectOne(path);
+    auto error=protectOne(path,true);
     if(!error.isEmpty()||!QFileInfo(path).isDir())return error;
     QDir d(path);
     if(!d.isReadable())return "不能读取会话目录";
@@ -69,7 +75,7 @@ QString SessionStore::protect(const QString &root,bool &efs){
     efs=true;
     const auto state=root+"/EBWebView/Local State";
     if(QFileInfo::exists(state)){
-        auto error=protectOne(state);
+        auto error=protectOne(state,true);
         if(!error.isEmpty())return error;
     }
     // Marking a directory with EFS only covers new files. Migrate existing web storage too.

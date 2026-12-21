@@ -205,6 +205,23 @@ void QWebView::stop(){busy=false;if(d->view)d->view->Stop();}
 void QWebView::setLoginHost(QString host){d->loginHost=host;}
 void QWebView::restrictCheckout(QString host,bool gift){d->checkoutHost=host;d->gift=gift;}
 void QWebView::muteReader(){d->silent=true;}
+bool QWebView::audioActive() const{
+    ComPtr<ICoreWebView2_8> media;
+    BOOL muted=TRUE,playing=FALSE;
+    return d->view&&SUCCEEDED(d->view.As(&media))&&
+        SUCCEEDED(media->get_IsMuted(&muted))&&!muted&&
+        SUCCEEDED(media->get_IsDocumentPlayingAudio(&playing))&&playing;
+}
+void QWebView::setMediaMuted(bool muted){
+    if(muted==d->silent){
+        ComPtr<ICoreWebView2_8> check;
+        BOOL actual=FALSE;
+        if(!d->view||FAILED(d->view.As(&check))||FAILED(check->get_IsMuted(&actual))||bool(actual)==muted)return;
+    }
+    d->silent=muted;
+    ComPtr<ICoreWebView2_8> media;
+    if(d->view&&SUCCEEDED(d->view.As(&media)))media->put_IsMuted(muted);
+}
 void QWebView::probeLoginControls(const QString &script){
     if(QCoreApplication::arguments().size()!=2 || QCoreApplication::arguments().value(1)!="--login-test")return;
     QPointer<QWebView> self(this);

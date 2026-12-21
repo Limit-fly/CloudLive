@@ -28,6 +28,8 @@ public:
     void preview(std::function<void(QImage)>);
     void setLoginHost(QString);
     void muteReader();
+    void setMediaMuted(bool muted);
+    bool audioActive() const;
     void clearSiteSession(int site,std::function<void(bool)> done);
     void checkSiteLogout();
     void restrictCheckout(QString,bool gift=false);
