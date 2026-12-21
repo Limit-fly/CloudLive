@@ -15,6 +15,7 @@ public:
         return {opt.fontMetrics.horizontalAdvance(idx.data().toString())+46,34};
     }
     void paint(QPainter *p,const QStyleOptionViewItem &o,const QModelIndex &idx)const override{
+        const bool floating=owner->window()->property("floating").toBool();
         const bool enabled=o.state&QStyle::State_Enabled;
         const bool active=owner->currentIndex()==idx.row();
         const bool hover=enabled&&(o.state&(QStyle::State_Selected|QStyle::State_MouseOver));
@@ -22,9 +23,11 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
         p->setPen(Qt::NoPen);
-        p->setBrush(QColor(active&&enabled?"#ffedf0":hover?"#f5f5f8":"#ffffff"));
+        if(floating)p->setBrush(active&&enabled?QColor(229,37,67,216):hover?QColor(255,255,255,44):QColor(Qt::transparent));
+        else p->setBrush(QColor(active&&enabled?"#ffedf0":hover?"#f5f5f8":"#ffffff"));
         p->drawRoundedRect(row,8,8);
         QColor ink(!enabled?"#999ba6":active||hover?"#d92541":"#363642");
+        if(floating)ink=enabled?QColor(Qt::white):QColor("#c4c5cd");
         p->setPen(ink);
         auto area=row.adjusted(10,0,-30,0);
         p->drawText(area,Qt::AlignVCenter|Qt::AlignLeft,o.fontMetrics.elidedText(idx.data().toString(),Qt::ElideRight,area.width()));
@@ -60,8 +63,19 @@ public:
         if(popup!=window()&&popup->objectName()!="choicePopup"){
             popup->setObjectName("choicePopup");
             popup->setWindowFlag(Qt::NoDropShadowWindowHint);
-            popup->setStyleSheet("QFrame#choicePopup{background:white;border:none;}");
+            popup->setWindowFlag(Qt::FramelessWindowHint);
+            // This same native popup moves between normal and fullscreen playback.
+            popup->setAttribute(Qt::WA_TranslucentBackground);
             if(auto frame=qobject_cast<QFrame*>(popup))frame->setFrameShape(QFrame::NoFrame);
+        }
+        const bool floating=window()->property("floating").toBool();
+        if(popup!=window()){
+            popup->setStyleSheet(floating?
+                "QFrame#choicePopup{background:transparent;border:none;}"
+                "#playerChoices{background:rgba(19,21,31,190);border:1px solid rgba(255,255,255,108);border-radius:13px;padding:6px;}"
+                "#playerChoices QScrollBar,#playerChoices #qt_scrollarea_vcontainer{background:transparent;}":
+                "QFrame#choicePopup{background:white;border:none;}");
+            view()->viewport()->setAutoFillBackground(!floating);
         }
         QComboBox::showPopup();
         // Qt updates the native container mask inside showPopup.
@@ -83,8 +97,14 @@ protected:
         bool open=view()->isVisible();
         bool hot=isEnabled()&&(open||underMouse()||hasFocus());
         QColor ink(!isEnabled()?"#999ba6":hot?"#de2946":"#393943");
-        p.setPen(QColor(hot?"#ffbdc7":"#e5e6eb"));
-        p.setBrush(QColor(hot?"#fff4f6":"#f8f9fb"));
+        if(window()->property("floating").toBool()){
+            ink=isEnabled()?QColor(Qt::white):QColor("#d1d2d9");
+            p.setPen(hot?QColor("#ff91a4"):QColor(255,255,255,115));
+            p.setBrush(hot?QColor(66,27,42,200):QColor(19,21,31,172));
+        }else{
+            p.setPen(QColor(hot?"#ffbdc7":"#e5e6eb"));
+            p.setBrush(QColor(hot?"#fff4f6":"#f8f9fb"));
+        }
         QRectF box=QRectF(rect()).adjusted(.5,.5,-.5,-.5);
         p.drawRoundedRect(box,box.height()/2,box.height()/2);
         p.setPen(ink);

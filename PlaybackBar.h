@@ -6,6 +6,7 @@
 class PlaybackBar:public QObject {
     QSlider *slider;
     QLabel *percent;
+    QHBoxLayout *volumeRow;
     QPushButton *comments;
     QComboBox *quality;
     Room *current=nullptr;
@@ -19,6 +20,8 @@ class PlaybackBar:public QObject {
     void apply();
 public:
     PlaybackBar(QHBoxLayout *bar,bool testing);
+    void floatingLayout(bool floating);
+    bool draggingVolume()const{return slider->isSliderDown();}
     void bind(Room *room,int platform);
     void linkLevel(int i,Room *room,QSlider *control);
 };

@@ -6,6 +6,22 @@
 #include <QMenu>
 #include <QHBoxLayout>
 
+inline QIcon platformTabIcon(int site){
+    if(site==0)return QIcon(":/icons/bilibili.png");
+    if(site==1)return QIcon(":/icons/douyu.png");
+    // The white music note needs a dark tile on both normal and selected tabs.
+    QPixmap tile(40,40);
+    tile.fill(Qt::transparent);
+    QPainter p(&tile);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#17181c"));
+    p.drawRoundedRect(QRectF(0,0,40,40),11,11);
+    p.drawPixmap(4,4,QPixmap(":/icons/douyin.png"));
+    p.end();
+    return QIcon(tile);
+}
+
 enum class Symbol { Account, Down, Up, Refresh, Exit, Search };
 inline QIcon headerIcon(Symbol symbol,QColor color=QColor("#666b7b")){
     QPixmap pm(60,60);

@@ -18,6 +18,7 @@ class QWebView:public QWindow{
 public:
     QWebView();
     ~QWebView() override;
+    std::function<bool(int)> playbackKey;
     void setUrl(QUrl);
     void reload();
     void stop();

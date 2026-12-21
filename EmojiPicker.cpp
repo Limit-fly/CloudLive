@@ -25,16 +25,17 @@ public:
     void paint(QPainter *p,const QStyleOptionViewItem &opt,const QModelIndex &index)const override{
         p->save();
         const QRect icon(opt.rect.x()+(opt.rect.width()-32)/2,opt.rect.y()+2,32,32);
+        const bool floating=opt.widget&&opt.widget->window()->property("floating").toBool();
         const bool hot=opt.state&(QStyle::State_MouseOver|QStyle::State_Selected);
         if(hot){
             p->setRenderHint(QPainter::Antialiasing);
             p->setPen(Qt::NoPen);
-            p->setBrush(QColor("#ffedf0"));
+            p->setBrush(floating?QColor(225,35,66,190):QColor("#ffedf0"));
             p->drawRoundedRect(icon,8,8);
         }
         qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p,icon);
         p->setFont(opt.font);
-        p->setPen(QColor(hot?"#cd233e":"#424655"));
+        p->setPen(floating?QColor(Qt::white):QColor(hot?"#cd233e":"#424655"));
         const auto text=opt.fontMetrics.elidedText(index.data().toString(),Qt::ElideRight,opt.rect.width()-2);
         p->drawText(opt.rect.adjusted(0,34,0,0),Qt::AlignCenter,text);
         p->restore();
@@ -49,6 +50,14 @@ class EmojiPicker final:public QDialog {
     int site,revision,tries=0,active=0;
     QVariantList groups;
     QSet<QString> loading;
+    void paintEvent(QPaintEvent *event)override{
+        if(!property("floating").toBool()){QDialog::paintEvent(event);return;}
+        // Translucent top-level dialogs skip the usual Qt background pass.
+        QStyleOption opt;
+        opt.initFrom(this);
+        QPainter painter(this);
+        style()->drawPrimitive(QStyle::PE_Widget,&opt,&painter,this);
+    }
     void page(int index){
         if(index<0||index>=groups.size())return;
         grid->clear();
@@ -156,6 +165,12 @@ public:
     EmojiPicker(Room *source,int index,std::function<void(QString)> insert):QDialog(source->window(),Qt::Popup|Qt::FramelessWindowHint|Qt::NoDropShadowWindowHint),room(source),site(index),revision(source->revision()){
         setAttribute(Qt::WA_DeleteOnClose);
         setObjectName("emojiPopup");
+        if(source->window()->property("immersive").toBool()){
+            setAttribute(Qt::WA_TranslucentBackground);
+            setProperty("floating",true);
+            setProperty("overlaySite",index);
+            grid->viewport()->setAutoFillBackground(false);
+        }
         setFixedSize(366,334);
         setMask(popupRegion(rect(),15));
         auto col=new QVBoxLayout(this);

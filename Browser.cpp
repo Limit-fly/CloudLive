@@ -76,6 +76,24 @@ void QWebView::init(){
                 settings->put_IsGeneralAutofillEnabled(FALSE);
             }
             EventRegistrationToken token{};
+            // A native WebView has its own keyboard focus, outside Qt shortcuts.
+            controller->add_AcceleratorKeyPressed(Callback<ICoreWebView2AcceleratorKeyPressedEventHandler>(
+                [self](ICoreWebView2Controller*,ICoreWebView2AcceleratorKeyPressedEventArgs *args)->HRESULT{
+                    if(!self||!self->playbackKey)return S_OK;
+                    UINT vk=0;
+                    COREWEBVIEW2_KEY_EVENT_KIND kind{};
+                    COREWEBVIEW2_PHYSICAL_KEY_STATUS status{};
+                    args->get_KeyEventKind(&kind);
+                    args->get_VirtualKey(&vk);
+                    if((kind!=COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN&&kind!=COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN)||
+                       (GetKeyState(VK_MENU)&0x8000)||
+                       (vk!=VK_ESCAPE&&vk!=VK_F10&&vk!=VK_F11)||
+                       (GetKeyState(VK_CONTROL)&0x8000)||(GetKeyState(VK_SHIFT)&0x8000))return S_OK;
+                    args->get_PhysicalKeyStatus(&status);
+                    if(!status.WasKeyDown&&self->playbackKey(vk==VK_ESCAPE?Qt::Key_Escape:vk==VK_F10?Qt::Key_F10:Qt::Key_F11))
+                        args->put_Handled(TRUE);
+                    return S_OK;
+                }).Get(),&token);
             if(!self->d->checkoutHost.isEmpty()){
                 if(self->d->gift){
                     ComPtr<ICoreWebView2Controller2> transparent;

@@ -20,10 +20,17 @@ PlaybackBar::PlaybackBar(QHBoxLayout *bar,bool testing):QObject(bar),test(testin
     slider->setAccessibleName("音量");
     slider->setRange(0,100);
     slider->setFixedWidth(78);
-    bar->addWidget(slider);
+    auto volumeGroup=new QWidget;
+    volumeGroup->setObjectName("volumeGroup");
+    volumeGroup->setFixedHeight(34);
+    volumeRow=new QHBoxLayout(volumeGroup);
+    volumeRow->setContentsMargins(0,0,0,0);
+    volumeRow->setSpacing(5);
+    bar->addWidget(volumeGroup);
+    volumeRow->addWidget(slider);
     percent=new QLabel;
     percent->setFixedWidth(38);
-    bar->addWidget(percent);
+    volumeRow->addWidget(percent);
     comments=new QPushButton("弹幕");
     comments->setFixedHeight(34);
     comments->setCheckable(true);
@@ -50,6 +57,12 @@ PlaybackBar::PlaybackBar(QHBoxLayout *bar,bool testing):QObject(bar),test(testin
     auto timer=new QTimer(this);
     connect(timer,&QTimer::timeout,this,&PlaybackBar::updateMenu);
     timer->start(1200);
+}
+void PlaybackBar::floatingLayout(bool floating){
+    volumeRow->setContentsMargins(floating?9:0,0,floating?7:0,0);
+    percent->setFixedWidth(floating?43:38);
+    slider->setFixedWidth(floating?122:78);
+    quality->setFixedWidth(floating?186:136);
 }
 void PlaybackBar::linkLevel(int i,Room *room,QSlider *control){
     control->setValue(levels[i]);

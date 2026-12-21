@@ -89,10 +89,10 @@
  window.addEventListener('resize',tick);
  window.cloudChat={
    collapse,
-   show(on,fill,bottom=false,overlay=false){
+   show(on,fill,bottom=false,overlay=false,immersive=false){
      below=bottom||overlay;
      if(below||!on)document.documentElement.style.setProperty('--chat-width','0px');
-     window.cloudOverlay?.(on&&overlay&&!bottom,on&&!overlay&&!bottom);
+     window.cloudOverlay?.(on&&overlay&&!bottom,on&&!overlay&&!bottom,immersive);
      enabled=on;collapsed=false;
      document.documentElement.style.setProperty('--cloud-fit',(!on||overlay)&&fill?'cover':'contain');
      if(on)tick();else close();

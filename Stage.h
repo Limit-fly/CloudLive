@@ -19,7 +19,7 @@ public:
     RoomChat *chats[3];
     Catalog *catalog;
     QList<int> order;
-    bool multi=false;
+    bool multi=false,immersive=false;
     std::function<void(int,int)> exchange;
     void arrange();
     Channel chooseRoom(int site);

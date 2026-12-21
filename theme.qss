@@ -1,7 +1,5 @@
 QWidget {background:#f6f7fa;color:#30333c;font:14px "Microsoft YaHei UI"}
 QLabel {color:#858895;font-size:12px}
-#appVersion {color:#be314b;background:#ffe8ee;border-radius:10px;padding:2px 7px;font-size:12px}
-#brand {color:#ed3648;font-size:23px;font-weight:bold}
 #site {color:#323440;font-size:14px;font-weight:bold}
 QPushButton,QComboBox,QLineEdit {background:white;border:1px solid #e7e8ee;border-radius:15px;padding:6px 10px}
 QPushButton:hover {background:#ffebee;color:#df253b}
@@ -34,7 +32,6 @@ QCheckBox::indicator:checked {background:#ef3649;border:3px solid #ffc9cd;width:
 #membership:hover {background:#ffe7d5}
 #accent:disabled {background:#f2f2f5;color:#9a9ba4}
 #tab:checked {background:#fee9ed;color:#e22440;border-radius:17px}
-#brand {font-size:21px;font-weight:bold;color:#e6223c}
 #transport QPushButton {font-size:13px;border-radius:17px;padding:4px 10px}
 #transport #membership {color:#985323;background:#fff3ea;border:1px solid #ffe1cc}
 #transport #membership:hover {background:#ffe5cf}
@@ -50,7 +47,6 @@ QCheckBox::indicator:checked {background:#ef3649;border:3px solid #ffc9cd;width:
 #officialDialog #site {font-size:14px;color:#272833;font-weight:bold}
 #tab {font-size:16px;padding:7px 15px;border-radius:16px;color:#515260}
 #tab:checked {background:#ffe8ec;color:#da1938}
-#brand {font-size:20px;color:#242631}
 #hint {font-size:15px;color:#c9cbd6;background:#171820}
 #transport #filter {border-radius:16px}
 #transport QPushButton {padding:4px 8px;border-radius:16px}
@@ -144,3 +140,35 @@ QToolTip {background:white;color:#454858;border:1px solid #e9eaf0;border-radius:
 
 #updateBox QProgressBar {border:none;background:#f2f2f7;border-radius:4px}
 #updateBox QProgressBar::chunk {background:#ed3649;border-radius:4px}
+
+#screenMode {color:#535464;background:white;border:1px solid #e6e7ee;border-radius:17px;padding:0 12px;font-size:13px}
+#screenMode:hover {color:#dc243c;background:#ffe8ec;border-color:#ffd0d7}
+#screenMode:pressed {background:#ed334b;color:white}
+#screenMode:disabled {color:#a1a3ad;background:#f1f2f6}
+#playbackControls,#volumeGroup {background:transparent}
+
+/* Keep the video visible between controls. Text and icons retain their own opacity. */
+#transport[floating="true"] {background:transparent;border:none}
+#transport[floating="true"] #masterMute,#transport[floating="true"] #channelMute,
+#transport[floating="true"] #filter,#transport[floating="true"] #volumeGroup,#exitFullscreen {
+ background:rgba(19,21,31,172);border:1px solid rgba(255,255,255,115);border-radius:17px;color:white;font-weight:bold;
+}
+#exitFullscreen {border-radius:18px;padding:0 10px}
+#transport[floating="true"] #volumeGroup QLabel {color:white;font-size:13px;font-weight:bold}
+#transport[floating="true"] #masterMute:hover,#transport[floating="true"] #channelMute:hover,
+#transport[floating="true"] #filter:hover,#exitFullscreen:hover {
+ background:rgba(66,27,42,200);border-color:#ff91a4;color:white;
+}
+#transport[floating="true"] #masterMute:checked,#transport[floating="true"] #channelMute:checked,
+#transport[floating="true"] #filter:checked,#exitFullscreen:pressed {
+ color:white;background:rgba(221,29,59,216);border-color:rgba(255,200,210,194);
+}
+#transport[floating="true"] QPushButton:checked:hover {background:rgba(193,20,49,222);color:white}
+#transport[floating="true"] #channelMute:disabled {background:rgba(19,21,31,155);color:#d1d2d9;border-color:rgba(255,255,255,80)}
+#emojiPopup[floating="true"] {background:rgba(19,21,31,190);border:1px solid rgba(255,255,255,105);border-radius:15px}
+#emojiPopup[floating="true"] #qt_scrollarea_vcontainer,#emojiPopup[floating="true"] #qt_scrollarea_hcontainer {background:transparent}
+#emojiPopup[floating="true"] QLabel,#emojiPopup[floating="true"] QListWidget {color:white;background:transparent}
+#emojiPopup[floating="true"] #emojiStrip,#emojiPopup[floating="true"] QPushButton {background:rgba(255,255,255,30);color:white}
+#emojiPopup[floating="true"] #emojiStrip QPushButton {background:transparent;color:white}
+#emojiPopup[floating="true"] #emojiStrip QPushButton:hover,#emojiPopup[floating="true"] QPushButton:hover {background:rgba(255,255,255,55);color:white}
+#emojiPopup[floating="true"] #emojiStrip QPushButton:checked {background:rgba(221,29,59,216);color:white}

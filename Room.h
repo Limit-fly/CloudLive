@@ -17,6 +17,8 @@ public:
     std::function<void(Channel)> watched;
     std::function<void()> chatCollapsed,emojiRequested;
     void configure(int volume,bool comments);
+    std::function<bool(int)> playbackKey;
+    void fullscreenChat(bool show){present(sound,show,true,false,true);}
 
     bool prepared()const{return ready;}
     int revision()const{return generation;}

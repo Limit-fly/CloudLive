@@ -88,8 +88,16 @@ int checkChatControls(){
             if(!mock([host,'123','123456']).includes('上限')||events!==3)return 108+i;
             window.cloudOverlay(false,true);window.cloudOverlay(true);
             if(custom.value!=='123456'||(i?field.textContent:field.value)!==before)return 111+i;
+            // Verify the same draft and disabled state survive the fullscreen theme switch.
+            window.cloudOverlay(true,false,true);
+            const sendControl=root.querySelector('.send');
+            const disabledColor=getComputedStyle(sendControl).backgroundColor;
+            if(!root.host.hasAttribute('data-immersive')||!sendControl.disabled||custom.value!=='123456')return 201+i;
             edit('12345');
-            if(root.querySelector('.send').disabled)return 114+i;
+            if(sendControl.disabled)return 114+i;
+            if(getComputedStyle(sendControl).backgroundColor===disabledColor)return 204+i;
+            window.cloudOverlay(true);
+            if(root.host.hasAttribute('data-immersive')||custom.value!=='12345')return 207+i;
             // Hold callbacks on the blank page to model asynchronous editors.
             setDraft('');
             if(i===2)button.classList.add('disable');

@@ -89,15 +89,15 @@ void Stage::restoreSplits(double a,double b,double c){
     two=qBound(.2,a,.8);three=qBound(.2,b,.8);rows=qBound(.2,c,.8);
 }
 void Stage::arrange(){
-    const int w=width(),h=height(),n=order.size(),gap=8;
+    const int w=width(),h=height(),n=order.size(),gap=immersive?0:8;
     int minW=qMin(350,qMax(0,(w-gap)/2)),minH=qMin(165,qMax(0,(h-gap)/2));
     int x=qBound(minW,qRound((w-gap)*(n==2?two:three)),qMax(minW,w-gap-minW));
     int y=qBound(minH,qRound((h-gap)*rows),qMax(minH,h-gap-minH));
     catalog->setGeometry(rect());
     divider->setGeometry(x,0,gap,h);
     rowDivider->setGeometry(x+gap,y,qMax(0,w-x-gap),gap);
-    divider->setVisible(n>1);
-    rowDivider->setVisible(n==3);
+    divider->setVisible(!immersive&&n>1);
+    rowDivider->setVisible(!immersive&&n==3);
     for(int i=0;i<3;++i){
         int pos=order.indexOf(i);
         QRect box(-w-80,0,w,h);
@@ -108,7 +108,7 @@ void Stage::arrange(){
             else box=QRect(x+gap,pos==1?0:y+gap,w-x-gap,pos==1?y:h-y-gap);
         }
         slotsBySite[i]=box;
-        const bool header=multi&&pos>=0;
+        const bool header=!immersive&&multi&&pos>=0;
         if(header){
             bars[i]->percent->setVisible(box.width()>=405);
             bars[i]->setGeometry(box.x(),box.y(),box.width(),32);

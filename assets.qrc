@@ -1,4 +1,5 @@
 <RCC><qresource prefix="/">
+<file>icons/bilibili.png</file><file>icons/douyu.png</file><file>icons/douyin.png</file>
 <file>CloudLive.ico</file><file>commerce.js</file><file>anchor.js</file><file>diamonds.js</file><file>douyuBag.js</file><file>giftSheet.js</file><file>gifts.js</file><file>theme.qss</file><file>player.js</file><file>webTheme.js</file><file>chat.js</file><file>emotes.js</file><file>chatLimit.js</file><file>chatFeed.js</file><file>chatOverlay.js</file><file>chatSend.js</file><file>controls.js</file><file>identity.js</file><file>following.js</file>
 <file>loginProbe.js</file><file>login.js</file><file>search.js</file><file>catalog.js</file>
 </qresource></RCC>

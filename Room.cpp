@@ -28,11 +28,13 @@ Room::Room(int index,QWidget *parent):QWidget(parent),site(sites[index]){
 }
 void Room::createSurface(){
     if(surface){
+        web->playbackKey={};
         disconnect(web,nullptr,this,nullptr);
         surface->hide();
         surface->deleteLater();
     }
     web=new QWebView;
+    web->playbackKey=[this](int key){return active&&playbackKey&&playbackKey(key);};
     surface=QWidget::createWindowContainer(web,this);
     reveal(false);
     surface->show();
@@ -115,8 +117,8 @@ void Room::present(bool audible,bool showChat,bool cover,bool below,bool custom)
     sound=audible;
     chat=showChat;
     if(!ready)return;
-    web->runJavaScript(QString("window.cloudPlayer?.audio(%1);window.cloudChat?.show(%2,%3,%4,%5)")
-        .arg(sound?"true":"false",chat?"true":"false",fill?"true":"false",bottom?"true":"false",overlay?"true":"false"));
+    web->runJavaScript(QString("window.cloudPlayer?.audio(%1);window.cloudChat?.show(%2,%3,%4,%5,%6)")
+        .arg(sound?"true":"false",chat?"true":"false",fill?"true":"false",bottom?"true":"false",overlay?"true":"false",window()->property("immersive").toBool()?"true":"false"));
 }
 void Room::poll(){
     if(!active)return;

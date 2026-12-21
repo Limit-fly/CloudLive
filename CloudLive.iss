@@ -2,7 +2,7 @@
 [Setup]
 AppId=Limit-fly.CloudLive
 AppName={#Name}
-AppVersion=1.1.1
+AppVersion=1.1.5
 AppPublisher=Limit-fly
 AppPublisherURL=https://github.com/Limit-fly/CloudLive
 DefaultDirName={localappdata}\Programs\CloudLive
@@ -72,7 +72,7 @@ StatusCreateIcons=正在创建快捷方式…
 StatusSavingUninstall=正在保存卸载信息…
 UninstallAppTitle=卸载云上直播
 UninstallAppFullTitle=卸载 %1
-ConfirmUninstall=确定卸载 %1 吗？本机观看历史、缓存和登录数据将保留。
+ConfirmUninstall=确定卸载 %1 吗？%n%n将删除此安装目录的观看历史和表情缓存，以及当前 Windows 用户的云上直播设置、日志、更新缓存和登录数据。%n%n绿色版也需要重新登录。其他副本的本地历史和平台云端记录不受影响。
 UninstalledAll=已卸载 %1。
 WizardUninstalling=正在卸载
 StatusUninstalling=正在删除程序文件…
@@ -147,4 +147,103 @@ end;
 function WantDesktop: Boolean;
 begin
   Result := (not IsUpdate) and Shortcut.Checked;
+end;
+
+// Run only on confirmed uninstall. Never follow directory junctions into other data.
+function CloudAttributes(Path: String): LongWord;
+  external 'GetFileAttributesW@kernel32.dll stdcall uninstallonly';
+
+var CleanupFailed: Boolean;
+
+function SafeFolder(Path: String): Boolean;
+begin
+  Result := DirExists(Path);
+  if Result and ((CloudAttributes(Path) and $400) <> 0) then begin
+    Log('Skipped reparse point: ' + Path);
+    CleanupFailed := True;
+    Result := False;
+  end;
+end;
+
+procedure CleanTree(Path: String);
+var
+  Entry: TFindRec;
+  Child: String;
+begin
+  if not SafeFolder(Path) then Exit;
+  if FindFirst(Path + '\*', Entry) then begin
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then begin
+          Child := Path + '\' + Entry.Name;
+          if (Entry.Attributes and $400) <> 0 then
+            CleanupFailed := True
+          else if (Entry.Attributes and $10) <> 0 then
+            CleanTree(Child)
+          else if not DeleteFile(Child) then
+            CleanupFailed := True;
+        end;
+      until not FindNext(Entry);
+    finally
+      FindClose(Entry);
+    end;
+  end;
+  if not RemoveDir(Path) then begin
+    Log('Could not clear directory: ' + Path);
+    CleanupFailed := True;
+  end;
+end;
+
+procedure ClearPlatformData(AppDir, Host: String);
+var
+  History, Cache: String;
+begin
+  History := AppDir + '\History';
+  Cache := AppDir + '\EmojiCache';
+  if SafeFolder(History) then begin
+    History := History + '\' + Host + '.json';
+    if FileExists(History) and not DeleteFile(History) then CleanupFailed := True;
+  end;
+  if SafeFolder(Cache) then CleanTree(Cache + '\' + Host);
+end;
+
+procedure ClearSharedData(Root: String);
+begin
+  if not SafeFolder(Root) then Exit;
+  CleanTree(Root + '\Browser');
+  CleanTree(Root + '\Logs');
+  CleanTree(Root + '\Updates');
+  if SafeFolder(Root + '\Legacy') then begin
+    CleanTree(Root + '\Legacy\Browser');
+    RemoveDir(Root + '\Legacy');
+  end;
+  RemoveDir(Root);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  AppDir, Root, Settings: String;
+begin
+  if CurUninstallStep <> usPostUninstall then Exit;
+  AppDir := ExpandConstant('{app}');
+  Root := ExpandConstant('{localappdata}\CloudLive');
+  Settings := 'Software\CloudLive\CloudLive';
+  if SafeFolder(AppDir) then begin
+    ClearPlatformData(AppDir, 'live.bilibili.com');
+    ClearPlatformData(AppDir, 'www.douyu.com');
+    ClearPlatformData(AppDir, 'live.douyin.com');
+    if SafeFolder(AppDir + '\History') then RemoveDir(AppDir + '\History');
+    if SafeFolder(AppDir + '\EmojiCache') then RemoveDir(AppDir + '\EmojiCache');
+  end;
+  if SafeFolder(Root) then begin
+    ClearSharedData(Root + '\CloudLive');
+    ClearSharedData(Root);
+  end;
+  if RegKeyExists(HKCU, Settings) and not RegDeleteKeyIncludingSubkeys(HKCU, Settings) then
+    CleanupFailed := True;
+  if CleanupFailed then begin
+    Log('CloudLive data cleanup incomplete');
+    SuppressibleMsgBox('部分本机数据未能清除。请检查安装目录和 ' + Root +
+      ' 中的云上直播数据是否仍被占用。', mbError, MB_OK, IDOK);
+  end;
 end;

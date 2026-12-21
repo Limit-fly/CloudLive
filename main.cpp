@@ -1,4 +1,6 @@
 #include "Stage.h"
+#include "Fullscreen.h"
+#include "FullscreenControls.h"
 #include "WatchHistory.h"
 #include "Update.h"
 #include "Version.h"
@@ -123,13 +125,15 @@ int main(int argc,char **argv){
     QFile css(":/theme.qss");
     if(css.open(QFile::ReadOnly))app.setStyleSheet(QString::fromUtf8(css.readAll()));
     QWidget window;
-    window.setWindowTitle(audit?"网络流量测试中 · 完成后自动关闭":"云上直播  ·  CloudLive");
+    window.setWindowTitle(audit?"网络流量测试中 · 完成后自动关闭":QStringLiteral("云上直播  ·  CloudLive  v")+QCoreApplication::applicationVersion());
     if(!efs&&!audit)window.setWindowTitle(window.windowTitle()+"  ·  系统未启用 EFS");
     window.setMinimumSize(1060,650);
     auto body=new QVBoxLayout(&window);
     body->setContentsMargins(18,12,18,14);
     body->setSpacing(12);
-    auto top=new QHBoxLayout;
+    auto header=new QWidget;
+    auto top=new QHBoxLayout(header);
+    top->setContentsMargins(0,0,0,0);
     auto stage=new Stage;
     auto cat=stage->catalog;
     if(!test)for(int i=0;i<3;++i)stage->rooms[i]->watched=[i](Channel c){
@@ -140,7 +144,7 @@ int main(int argc,char **argv){
     auto bar=new QHBoxLayout(bottom);
     bar->setContentsMargins(8,7,8,7);
     bar->setSpacing(5);
-    body->addLayout(top);
+    body->addWidget(header);
     auto center=new QVBoxLayout;
     center->setSpacing(8);
     app.setProperty("previewGifts",test);
@@ -149,19 +153,9 @@ int main(int argc,char **argv){
     center->addWidget(gifts);
     body->addLayout(center,1);
     body->addWidget(bottom);
-    auto logo=new QLabel;
     const QIcon appIcon(":/CloudLive.ico");
     app.setWindowIcon(appIcon);
     window.setWindowIcon(appIcon);
-    logo->setPixmap(appIcon.pixmap(64,64).scaled(30,30,Qt::KeepAspectRatio,Qt::SmoothTransformation));
-    top->addWidget(logo);
-    auto brand=new QLabel("云上直播");
-    brand->setObjectName("brand");
-    top->addWidget(brand);
-    auto versionLabel=new QLabel("v"+QCoreApplication::applicationVersion());
-    versionLabel->setObjectName("appVersion");
-    versionLabel->setToolTip("云上直播当前版本");
-    top->addWidget(versionLabel);
     auto button=[](QHBoxLayout *row,QString text){
         auto b=new QPushButton(text);
         b->setCursor(Qt::PointingHandCursor);
@@ -172,10 +166,16 @@ int main(int argc,char **argv){
     for(int i=0;i<4;i++){
         auto b=button(top,i==3?"多屏同看":sites[i].name);
         b->setObjectName("tab");
+        if(i<3){
+            b->setIcon(platformTabIcon(i));
+            b->setIconSize(QSize(20,20));
+        }
         b->setCheckable(true);
         tabs.addButton(b,i);
     }
     top->addStretch();
+    Fullscreen fullscreen(&window,stage,header,bottom,gifts,body);
+    fullscreen.addButtons(top);
     auto searchBox=new QLineEdit;
     searchBox->setPlaceholderText("搜索直播间或主播");
     searchBox->setAccessibleName("搜索直播间或主播");
@@ -202,8 +202,17 @@ int main(int argc,char **argv){
     auto primary=new PlayerCombo;
     primary->setFixedWidth(125);
     bar->addWidget(primary);
-    auto mute=button(bar,"静音");
-    auto playback=new PlaybackBar(bar,test);
+    auto controls=new QWidget;
+    controls->setObjectName("playbackControls");
+    auto controlsRow=new QHBoxLayout(controls);
+    controlsRow->setContentsMargins(0,0,0,0);
+    controlsRow->setSpacing(bar->spacing());
+    bar->addWidget(controls);
+    auto mute=button(controlsRow,"静音");
+    mute->setObjectName("masterMute");
+    auto playback=new PlaybackBar(controlsRow,test);
+    auto floating=new FullscreenControls(stage,bar,controls,playback,mute);
+    fullscreen.setControls(floating);
     auto retry=button(bar,"重试");
     auto login=button(top,"账号登录");
     auto identity=test&&!accountCheck&&option!="--test"?nullptr:new Identity(&window,login);
@@ -271,6 +280,7 @@ int main(int argc,char **argv){
     bool overlayChat=!test&&config.value("chat/overlay",true).toBool();
     auto render=[&]{
         const bool multi=tab==3;
+        fullscreen.setPlaying(picker<0);
         stage->multi=multi;
         chat->setChecked(multi?stage->bars[lead]->chat->isChecked():singleChat);
         searchBox->setVisible(!multi||picker>=0);
@@ -290,7 +300,7 @@ int main(int argc,char **argv){
             checks[i]->setEnabled(enabled.isEmpty()?picker!=i:enabled.size()>1||!enabled.contains(i));
         }
         cat->setVisible(picker>=0);
-        bottom->setVisible(picker<0);
+        bottom->setVisible(picker<0&&!stage->immersive);
         giftToggle->setVisible(picker<0);
         if(picker>=0)giftToggle->setChecked(false);
         giftToggle->setText(giftToggle->isChecked()?"收起礼物":"显示礼物");
@@ -325,15 +335,21 @@ int main(int argc,char **argv){
         for(int i:order){
             auto r=stage->rooms[i];
             if(!r->active||r->current.id!=last[i].id)r->start(last[i]);
-            if(multi)stage->chats[i]->display(stage->bars[i]->chat->isChecked());
+            if(multi&&!stage->immersive)stage->chats[i]->display(stage->bars[i]->chat->isChecked());
             auto strip=stage->bars[i];
             if(multi)strip->sync(mute->isChecked(),lead==i);
+            if(stage->immersive){
+                r->present(!mute->isChecked()&&(!multi||!strip->mute->isChecked()),fullscreen.chatVisible(i),true,false,true);
+                continue;
+            }
             const bool visible=multi?strip->chat->isChecked():singleChat;
             r->present(!mute->isChecked()&&(!multi||!strip->mute->isChecked()),visible,lead==i&&(!visible||(!multi&&overlayChat))&&!fit->isChecked(),multi,!multi&&overlayChat);
         }
-        playback->bind(stage->rooms[lead],lead);
-        if(giftToggle->isChecked())gifts->bind(stage->rooms[lead],lead);
+        const int controlled=stage->immersive?floating->platform():lead;
+        playback->bind(stage->rooms[controlled],controlled);
+        if(giftToggle->isChecked()&&!stage->immersive)gifts->bind(stage->rooms[lead],lead);
     };
+    fullscreen.restore=render;
     auto select=[&](int index){
         OperationLog::write(index==3?"view.multi":"view.platform",index);
         tab=index;
@@ -435,6 +451,7 @@ int main(int argc,char **argv){
         });
         stage->rooms[i]->chatCollapsed=[&,i]{
             if(picker>=0)return;
+            if(stage->immersive){fullscreen.closeChat(i);return;}
             if(tab!=3&&lead==i&&chat->isChecked())chat->click();
         };
     }
