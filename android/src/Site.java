@@ -1,0 +1,49 @@
+package io.github.limitfly.cloudlive;
+
+import android.net.Uri;
+import org.json.*;
+
+enum Site {
+    B("B站","bilibili","live.bilibili.com",R.drawable.bilibili,
+      "推荐:all 网游:2 手游:3 单机:6 娱乐:1 电台:5 虚拟主播:9 生活:10 知识:11 赛事:13"),
+    Y("斗鱼","douyu","www.douyu.com",R.drawable.douyu,
+      "推荐:0_0 英雄联盟:2_1 王者荣耀:2_181 CS2:2_6 三角洲行动:2_4133 DOTA2:2_3 和平精英:2_350 星秀:2_1008 户外:2_124"),
+    D("抖音","douyin","live.douyin.com",R.drawable.douyin,
+      "游戏:103 聊天:101 音乐:102 二次元:104 舞蹈:105 文化:106 生活:107 运动:108");
+
+    final String name,key,host;
+    final String[] groups;
+    final int icon;
+    Site(String n,String k,String h,int i,String g){name=n;key=k;host=h;icon=i;groups=g.split(" ");}
+    String home(){return "https://"+host+"/";}
+    boolean allows(Uri u){
+        String domain=u.getHost(),root=key+".com";
+        return "https".equals(u.getScheme())&&domain!=null&&(domain.equals(root)||domain.endsWith("."+root));
+    }
+    String directory(int tab,String search){
+        if(!search.isEmpty()){
+            String q=Uri.encode(search);
+            if(this==B)return "https://search.bilibili.com/live?keyword="+q;
+            if(this==Y)return home()+"search/?kw="+q;
+            return "https://www.douyin.com/search/"+q+"?type=live";
+        }
+        String id=groups[tab].split(":")[1];
+        if(this==B)return tab==0?"https://api.live.bilibili.com/room/v1/room/get_user_recommend?page=1&page_size=36":home()+"p/eden/area-tags?parentAreaId="+id;
+        if(this==Y)return home()+"gapi/rkc/directory/mixList/"+id+"/1";
+        return home()+"categorynew/4_"+id;
+    }
+    JSONArray parse(String data)throws JSONException{
+        JSONArray results=new JSONArray();
+        JSONObject obj=new JSONObject(data);
+        JSONArray rows=this==B?obj.getJSONArray("data"):obj.getJSONObject("data").getJSONArray("rl");
+        for(int i=0;i<rows.length();i++){
+            JSONObject r=rows.optJSONObject(i);
+            if(r==null)continue;
+            String cover=r.optString(this==B?"system_cover":"rs16");
+            if(cover.isEmpty())cover=r.optString("user_cover");
+            results.put(new JSONObject().put("id",r.optString(this==B?"roomid":"rid"))
+                .put("title",r.optString(this==B?"title":"rn")).put("author",r.optString(this==B?"uname":"nn")).put("cover",cover));
+        }
+        return results;
+    }
+}

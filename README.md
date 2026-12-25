@@ -1,6 +1,10 @@
 # 云上直播 CloudLive
 
-Windows 多平台直播播放器，支持哔哩哔哩、斗鱼和抖音。可单平台观看，也可将三个房间放在同一页独立控制。非平台官方客户端。
+云上直播支持哔哩哔哩、斗鱼和抖音，可单平台观看，也可将三个房间放在同一页独立控制。非平台官方客户端。
+
+**Android**　[下载 APK](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.0.0/CloudLive-Android.apk) · [手机版使用说明与源码](android/README.md) · [Android 发布记录](https://github.com/Limit-fly/CloudLive/releases/tag/android-v1.0.0)
+
+## Windows 版
 
 [下载安装版与绿色版](https://github.com/Limit-fly/CloudLive/releases/latest) · [使用说明](使用说明.md)
 

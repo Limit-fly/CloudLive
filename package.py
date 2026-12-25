@@ -2,10 +2,16 @@
 from pathlib import Path
 from distribution.sync_install import sync, VC_FILES
 from zipfile import ZipFile, ZIP_DEFLATED
-import hashlib, os, shutil, subprocess, struct, re
+import hashlib, os, shutil, subprocess, struct, re, sys
 
 root = Path(__file__).resolve().parent
 os.chdir(root)
+if sys.argv[1:] == ['--android']:
+    subprocess.run([shutil.which('pwsh') or 'powershell.exe', '-NoProfile', '-File',
+                    str(root/'android/build.ps1')], check=True)
+    # Keep Windows builds independent. Never deploy a stale Windows bundle from an APK-only build.
+    sys.exit(0)
+
 version = re.search(r'CLOUDLIVE_VERSION "([0-9]+\.[0-9]+\.[0-9]+)"', (root/'src/app/Version.h').read_text(encoding='utf-8-sig')).group(1)
 if 'AppVersion='+version not in (root/'CloudLive.iss').read_text(encoding='utf-8-sig').splitlines():
     raise ValueError("Version.h and CloudLive.iss must have the same version")
