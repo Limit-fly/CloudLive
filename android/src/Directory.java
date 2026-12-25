@@ -20,7 +20,7 @@ final class Directory {
     final Site site;
     final ExecutorService workers=Executors.newFixedThreadPool(4);
     final LruCache<String,Bitmap> covers=new LruCache<>(20);
-    Web reader;
+    Web reader,identity;
     boolean closed;
     int tries;
     Directory(MainActivity a,FrameLayout p,Site s){
@@ -34,9 +34,10 @@ final class Directory {
         pane.addView(status);status.setOnClickListener(v->app.render());
     }
     void close(){
-        closed=true;if(reader!=null)reader.dispose();workers.shutdownNow();covers.evictAll();
+        closed=true;if(identity!=null)identity.dispose();if(reader!=null)reader.dispose();workers.shutdownNow();covers.evictAll();
     }
     void load(int group,String search){
+        if(group==-2){follow();return;}
         if(group<0){show(Room.history(app.prefs,site));return;}
         String url=site.directory(group,search);
         String key=url;
@@ -71,10 +72,86 @@ final class Directory {
     void error(){
         reader.dispose();status.setText("没有获取到直播间，点此重试\n也可登录平台或直接搜索房间号");
     }
+    void identify(TextView account){
+        identity=identify(app,site,pane,()->account.setText(app.names.getOrDefault(site,"登录")));
+    }
+    static Web identify(MainActivity app,Site site,FrameLayout pane,Runnable done){
+        Web identity=hidden(app,site,pane);
+        identity.loadUrl(site==Site.B?"https://api.bilibili.com/x/web-interface/nav":site==Site.Y?
+            site.home()+"directory/all":site.home()+"categorynew/4_103");
+        sample(pane,identity,identity.script(site.key+"-identity"),raw->{
+            String name=Web.decode(raw);
+            if(name.isEmpty()||name.equals("null"))return false;
+            if(name.equals("-"))app.names.remove(site);else app.names.put(site,name);
+            done.run();
+            android.util.Log.i("CloudLive",site.key+" authenticated="+!name.equals("-"));
+            return true;
+        },()->{});
+        return identity;
+    }
+    Web hidden(){return hidden(app,site,pane);}
+    static Web hidden(MainActivity app,Site site,FrameLayout pane){
+        Ui u=app.u;
+        Web w=new Web(app,site,false);
+        w.getSettings().setMediaPlaybackRequiresUserGesture(true);
+        w.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        pane.addView(w,0,new FrameLayout.LayoutParams(u.dp(1050),u.dp(700)));
+        return w;
+    }
+    static void sample(FrameLayout pane,Web w,String code,java.util.function.Predicate<String> accept,Runnable timeout){
+        pane.postDelayed(new Runnable(){
+            int polls;
+            public void run(){
+                if(w.dead)return;
+                if(++polls>35){w.dispose();timeout.run();return;}
+                w.js(code,raw->{if(accept.test(raw))w.dispose();else pane.postDelayed(this,550);});
+            }
+        },650);
+        pane.postDelayed(()->{if(!w.dead){w.dispose();timeout.run();}},23000);
+    }
+    void follow(){
+        status.setText("正在读取关注列表…");
+        reader=hidden();
+        reader.loadUrl(site==Site.B?"https://api.live.bilibili.com/xlive/web-ucenter/user/following?page=1&page_size=10":
+            site==Site.Y?site.home()+"directory/myFollow":"https://www.douyin.com/follow");
+        String code=reader.script("following").replace("CLOUD_PLATFORM_ADAPTER",reader.script(site.key+"-following"));
+        String origin=site==Site.B?"api.live.bilibili.com":site==Site.Y?"www.douyu.com":"www.douyin.com";
+        sample(pane,reader,"location.origin==='https://"+origin+"'?("+code+"):null",raw->{
+            try{
+                JSONObject res=new JSONObject(raw);
+                if(res.has("error")){
+                    status.setText("guest".equals(res.optString("error"))?"请先登录"+site.name:"关注加载失败，点此重试");return true;
+                }
+                JSONArray rows=res.getJSONArray("items");
+                ArrayList<Room> live=new ArrayList<>(),offline=new ArrayList<>();
+                Set<String> seen=new HashSet<>();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject item=rows.getJSONObject(i);
+                    String id=item.optString("id"),author=item.optString("author");
+                    boolean valid=id.matches("[1-9][0-9]{0,19}");
+                    if(!seen.add(valid?id:"@"+author))continue;
+                    boolean on=item.optBoolean("live");
+                    if(on&&!valid)android.util.Log.i("CloudLive",site.key+" live follow lacks room number");
+                    Room r=new Room(site,valid?id:"",on?item.optString("title",author):author,on?author:"未开播",item.optString("cover"));
+                    r.offline=!on;(on?live:offline).add(r);
+                }
+                android.util.Log.i("CloudLive",site.key+" follows loaded, live="+!live.isEmpty()+" offline="+!offline.isEmpty()+" partial="+res.optBoolean("partial"));
+                live.addAll(offline);
+                if(live.isEmpty())status.setText("暂无关注，点此刷新");
+                else show(live);
+                if(res.optBoolean("partial"))Toast.makeText(app,"平台仅返回部分关注",Toast.LENGTH_SHORT).show();
+                return true;
+            }catch(JSONException ignored){return false;}
+        },()->status.setText("未读取到关注，请登录或点此重试"));
+    }
     void show(List<Room> rooms){
         if(rooms.isEmpty()){status.setText("还没有观看记录");return;}
         status.setVisibility(View.GONE);
-        grid.setOnItemClickListener((p,v,i,id)->app.choose(rooms.get(i)));
+        grid.setOnItemClickListener((p,v,i,id)->{
+            Room r=rooms.get(i);
+            if(r.id.isEmpty())Toast.makeText(app,"暂无可进入的直播间",Toast.LENGTH_SHORT).show();
+            else app.choose(r);
+        });
         grid.setAdapter(new BaseAdapter(){
             public int getCount(){return rooms.size();}
             public Object getItem(int i){return rooms.get(i);}
@@ -85,7 +162,7 @@ final class Directory {
                 FrameLayout frame=new FrameLayout(app);frame.setBackgroundColor(PINK);
                 ImageView image=new ImageView(app);image.setScaleType(ImageView.ScaleType.CENTER);
                 image.setImageResource(site.icon);frame.addView(image);
-                TextView badge=u.label("  "+(r.cover.isEmpty()?"历史记录":"● 直播")+"  ",11,WHITE);
+                TextView badge=u.label("  "+(r.offline?"未开播":app.group==-1?"历史记录":"● 直播")+"  ",11,WHITE);
                 badge.setBackground(u.bg(0xb320212b,11));
                 FrameLayout.LayoutParams b=new FrameLayout.LayoutParams(-2,u.dp(22));b.leftMargin=b.topMargin=u.dp(8);
                 frame.addView(badge,b);

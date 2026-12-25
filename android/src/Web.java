@@ -11,7 +11,8 @@ final class Web extends WebView {
     static final String UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
     static final Map<String,String> assets=new HashMap<>();
     boolean dead;
-    Runnable ready,failed;
+    String checkoutHost;
+    Runnable ready,failed,cover;
     final Site site;
     Web(Context ctx,Site site,boolean interact){
         super(ctx);
@@ -33,7 +34,11 @@ final class Web extends WebView {
         setBackgroundColor(0xff15161c);
         setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
-                return r.isForMainFrame()&&!site.allows(r.getUrl());
+                if(!r.isForMainFrame())return false;
+                return !site.allows(r.getUrl())||(checkoutHost!=null&&!checkoutHost.equals(r.getUrl().getHost()));
+            }
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
+                if(!dead&&cover!=null)cover.run();
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(!dead&&site.allows(Uri.parse(url))&&ready!=null)ready.run();
@@ -74,7 +79,7 @@ final class Web extends WebView {
     void dispose(){
         if(dead)return;
         dead=true;
-        ready=failed=null;
+        ready=failed=cover=null;
         if(getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)getParent()).removeView(this);
         stopLoading();onPause();destroy();
     }

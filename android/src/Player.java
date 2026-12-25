@@ -22,7 +22,11 @@ final class Player {
     boolean mute,danmaku,seen,showChat;
     int volume,ticks;
     String last="";
+    String boundPath;
     JSONArray quality;
+    Gifts gifts;
+    Membership membership;
+    Web identity;
 
     Player(MainActivity a,Room r){
         app=a;u=a.u;room=r;
@@ -81,8 +85,25 @@ final class Player {
         if(full)app.hideKeyboard();
         tools();
     }
+    String activePath(){
+        if(web.dead||web.getUrl()==null)return "";
+        android.net.Uri uri=android.net.Uri.parse(web.getUrl());
+        String path=uri.getPath();
+        if(!"https".equals(uri.getScheme())||!room.site.host.equals(uri.getHost())||path==null)return "";
+        // Some platform vanity numbers resolve to a different canonical room number.
+        // Use only a numeric room URL on the active platform; giftSheet rechecks it at submit time.
+        if(boundPath!=null&&!boundPath.equals(path))return "";
+        if(room.site==Site.B&&path.matches("/(?:blanc/)?[0-9]{1,20}/?"))return path;
+        if(room.site==Site.Y&&path.matches("/[0-9]{1,20}/?"))return path;
+        return path.matches("/"+room.id+"/?")?path:"";
+    }
     void fail(){status.setVisibility(View.VISIBLE);status.setText("暂未出画 · 轻触重试或登录");}
-    void close(){web.dispose();}
+    void close(){
+        if(identity!=null)identity.dispose();
+        if(gifts!=null)gifts.dialog.dismiss();
+        if(membership!=null)membership.dialog.dismiss();
+        web.dispose();
+    }
     void tools(){
         toolbar.removeAllViews();
         toolbar.addView(u.pill(room.site.name+" · 换房",false,()->app.select(room.site)));
@@ -92,12 +113,17 @@ final class Player {
             if(!app.multi&&!app.wide())app.prefs.edit().putBoolean("chat",showChat).apply();
             app.hideKeyboard();tools();
         }));
+        toolbar.addView(u.pill("礼物",false,()->{
+            if(!seen||web.dead){toast("直播间尚未就绪");return;}
+            gifts=new Gifts(this);
+        }));
+        toolbar.addView(u.pill(Membership.title(room.site),false,()->membership=new Membership(this)));
         toolbar.addView(u.pill("弹幕",danmaku,()->{danmaku=!danmaku;save();tools();}));
         toolbar.addView(u.pill("清晰度",false,this::qualityMenu));
         toolbar.addView(u.pill("音量",false,this::soundMenu));
         toolbar.addView(u.pill(app.full?"退出全屏":"全屏",false,app::toggleFull));
         toolbar.addView(u.pill("刷新",false,app::render));
-        if(!app.multi)toolbar.addView(u.pill("登录",false,()->{app.login=true;app.render();}));
+        if(!app.multi)toolbar.addView(u.pill(app.names.containsKey(room.site)?"账号":"登录",false,app::account));
     }
     void save(){
         String k=room.site.key;app.prefs.edit().putInt(k+"Volume",volume).putBoolean(k+"Mute",mute).putBoolean(k+"Danmaku",danmaku).apply();audio();
@@ -137,7 +163,11 @@ final class Player {
                 quality=data.optJSONArray(1);
                 if(state!=null&&state.optBoolean(4)&&state.optInt(1)>0){
                     status.setVisibility(View.GONE);
-                    if(!seen){seen=true;room.remember(app.prefs);}
+                    if(!seen){
+                        seen=true;
+                        String path=activePath();if(!path.isEmpty())boundPath=path;
+                        room.remember(app.prefs);
+                    }
                 }else if(!seen&&ticks>14)fail();
                 if(ticks%5==0)web.js("(()=>{let v=document.querySelector('[data-cloud-video]');if(!v)return null;let r=v.getBoundingClientRect();return [innerWidth,innerHeight,r.x,r.y,r.width,r.height,visualViewport.width,visualViewport.height,getComputedStyle(v).objectFit]})()",s->android.util.Log.i("CloudLive",room.site.key+" bounds "+s));
                 if(ticks%5==0)android.util.Log.i("CloudLive","site="+room.site.key+" width="+(state==null?0:state.optInt(1))+" frames="+(state==null?0:state.optInt(3))+" visible="+(state!=null&&state.optBoolean(4)));

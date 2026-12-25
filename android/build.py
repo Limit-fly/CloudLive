@@ -17,10 +17,10 @@ def build(d):
     classes.mkdir()
     assets=d/'assets'
     assets.mkdir()
-    for path in ('playback/player','playback/controls','chat/chatFeed','chat/chatLimit','chat/chatSend','catalog/search','catalog/catalog'):
+    for path in ('playback/player','playback/controls','chat/chatFeed','chat/chatLimit','chat/chatSend','catalog/search','catalog/catalog','catalog/following','gifts/gifts','gifts/giftSheet','gifts/commerce','chat/chat','account/login','webTheme'):
         shutil.copy(root/'src/web'/(path+'.js'),assets)
     for site in ('bilibili','douyu','douyin'):
-        for f in (root/'src/platforms'/site/'catalog').glob('*.js'):
+        for f in (root/'src/platforms'/site).rglob('*.js'):
             shutil.copy(f,assets/(site+'-'+f.name))
     res=d/'res'
     shutil.copytree(base/'res',res)
@@ -32,7 +32,7 @@ def build(d):
     run(bt/'aapt2.exe','compile','--dir',res,'-o',d/'res.zip')
     run(bt/'aapt2.exe','link','-I',jar,'--manifest',base/'AndroidManifest.xml','-A',assets,'--java',d/'gen','-o',d/'app.apk',d/'res.zip')
     java=jdk/'bin/java.exe'
-    run(jdk/'bin/javac.exe','-source','8','-target','8','-bootclasspath',str(bt/'core-lambda-stubs.jar')+os.pathsep+str(jar),'-encoding','UTF-8','-d',classes,*base.rglob('*.java'),*(d/'gen').rglob('*.java'))
+    run(jdk/'bin/javac.exe','-source','8','-target','8','-bootclasspath',str(bt/'core-lambda-stubs.jar')+os.pathsep+str(jar),'-encoding','UTF-8','-d',classes,*(base/'src').rglob('*.java'),*(d/'gen').rglob('*.java'))
     run(jdk/'bin/jar.exe','cf',d/'app.jar','-C',classes,'.')
     run(java,'-cp',bt/'lib/d8.jar','com.android.tools.r8.D8','--release','--min-api','26','--lib',jar,'--output',d,d/'app.jar')
     with zipfile.ZipFile(d/'app.apk','a') as z:z.write(d/'classes.dex','classes.dex')

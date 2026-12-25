@@ -22,11 +22,13 @@ public final class MainActivity extends Activity {
     };
     final List<Player> players=new ArrayList<>();
     Site site=Site.B;
-    boolean multi,picking,full,login,stopped;
+    boolean multi,picking,full,stopped;
     String query="";
     int group;
+    final Map<Site,String> names=new EnumMap<>(Site.class);
+    Updates updates;
     Directory directory;
-    Web auth;
+    AccountPanel accountPanel;
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);u=new Ui(this);prefs=getSharedPreferences("cloud",MODE_PRIVATE);
@@ -35,7 +37,7 @@ public final class MainActivity extends Activity {
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
             return in;
         });
-        setContentView(root);render();
+        setContentView(root);render();updates=new Updates(this);updates.check(false);
     }
     boolean wide(){return getResources().getConfiguration().orientation==2;}
     void hideKeyboard(){
@@ -43,12 +45,12 @@ public final class MainActivity extends Activity {
     }
     void reset(){
         if(directory!=null){directory.close();directory=null;}
-        if(auth!=null){auth.dispose();auth=null;}
+        if(accountPanel!=null){accountPanel.dialog.dismiss();accountPanel=null;}
         for(Player p:players)p.close();
         players.clear();root.removeAllViews();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     void tab(Site s){
-        multi=s==null;picking=false;login=full=false;
+        multi=s==null;picking=false;full=false;
         if(s!=null)site=s;
         group=0;query="";render();
     }
@@ -71,14 +73,6 @@ public final class MainActivity extends Activity {
         if(stopped)return;
         reset();
         getWindow().getDecorView().setSystemUiVisibility(full?View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-        if(login){
-            LinearLayout bar=u.box(false);
-            bar.addView(u.pill("‹ 返回",true,()->{CookieManager.getInstance().flush();login=false;catalogs.clear();render();}));
-            bar.addView(u.label("  "+site.name+"官网  ·  可双指缩放登录",13,INK));
-            root.addView(bar,-1,u.dp(48));
-            auth=new Web(this,site,true);root.addView(auth,fill());
-            auth.loadUrl(current.containsKey(site)?current.get(site).url():site.home());return;
-        }
         {
             LinearLayout tabs=u.box(false);tabs.setBackgroundColor(WHITE);
             tabs.setPadding(u.dp(6),u.dp(5),u.dp(6),u.dp(5));
@@ -121,6 +115,25 @@ public final class MainActivity extends Activity {
             }else stage.addView(p.view,wide()?share():fill());
         }
     }
+    void refreshAccount(){
+        names.remove(site);catalogs.clear();render();
+        if(!multi&&!players.isEmpty()){
+            Player player=players.get(0);
+            player.identity=Directory.identify(this,site,player.picture,player::tools);
+        }
+    }
+    void account(){
+        hideKeyboard();
+        if(!names.containsKey(site)){accountPanel=new AccountPanel(this);return;}
+        LinearLayout box=u.box(true);
+        Dialog d=u.dialog(site.name+" · 已登录",box);
+        TextView nick=u.label(names.get(site),17,INK);nick.setSingleLine(false);
+        box.addView(nick);
+        box.addView(u.pill("刷新登录状态",true,()->{
+            d.dismiss();refreshAccount();
+        }));
+        box.addView(u.pill("关闭",false,d::dismiss));
+    }
     void browse(){
         LinearLayout row=u.box(false);row.setBackgroundColor(WHITE);row.setPadding(u.dp(10),0,u.dp(4),0);
         EditText input=u.field(picking?"选择多屏房间":"主播、直播间或房间号");
@@ -130,10 +143,17 @@ public final class MainActivity extends Activity {
             if(query.matches("[0-9]{1,20}"))choose(new Room(site,query,"","",""));else render();
         };
         input.setOnEditorActionListener((v,id,e)->{find.run();return true;});
-        row.addView(input,share());row.addView(u.pill("搜索",true,find));
-        row.addView(u.pill("登录",false,()->{login=true;render();}));
+        int width=Math.min(u.dp(310),getResources().getDisplayMetrics().widthPixels-u.dp(180));
+        if(width<u.dp(200))input.setHint("主播或房间号");
+        row.addView(input,Math.max(u.dp(124),width),-1);
+        row.addView(u.pill("搜索",true,find));
+        row.addView(new View(this),share());
+        TextView account=u.pill(names.getOrDefault(site,"登录"),false,this::account);
+        account.setMaxWidth(u.dp(94));row.addView(account);
         root.addView(row,-1,u.dp(44));
         LinearLayout groups=u.box(false);groups.setPadding(u.dp(8),u.dp(5),u.dp(8),u.dp(5));
+        groups.addView(u.pill("关注",group==-2,()->{query="";group=-2;render();}));
+        groups.addView(u.pill("更新",false,()->updates.check(true)));
         groups.addView(u.pill(group==-1?"清空历史":"历史",group==-1,()->{
             if(group!=-1){query="";group=-1;render();return;}
             LinearLayout body=u.box(true);Dialog d=u.dialog("清空"+site.name+"观看记录？",body);
@@ -148,11 +168,10 @@ public final class MainActivity extends Activity {
         }
         root.addView(u.rail(groups),-1,u.dp(50));
         FrameLayout pane=new FrameLayout(this);root.addView(pane,fill());
-        directory=new Directory(this,pane,site);directory.load(group,query);
+        directory=new Directory(this,pane,site);directory.load(group,query);directory.identify(account);
     }
     @Override public void onBackPressed(){
-        if(login){login=false;render();}
-        else if(full)toggleFull();
+        if(full)toggleFull();
         else if(multi)tab(site);
         else if(current.containsKey(site))select(site);
         else if(picking)tab(null);
@@ -160,11 +179,12 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
     @Override public void onConfigurationChanged(Configuration config){
-        super.onConfigurationChanged(config);if(!login)render();
+        super.onConfigurationChanged(config);if(accountPanel!=null&&accountPanel.dialog.isShowing())accountPanel.size();else render();
     }
     @Override public void onStop(){
         stopped=true;CookieManager.getInstance().flush();reset();super.onStop();
     }
+    @Override public void onResume(){super.onResume();if(updates!=null)updates.resume();}
     @Override public void onStart(){
         super.onStart();if(stopped){stopped=false;render();}
     }

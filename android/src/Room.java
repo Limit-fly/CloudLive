@@ -5,6 +5,7 @@ import java.util.*;
 import android.content.SharedPreferences;
 
 final class Room {
+    boolean offline;
     final Site site;
     final String id,title,author,cover;
     Room(Site s,String number,String t,String a,String c){
