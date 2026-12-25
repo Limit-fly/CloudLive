@@ -1,14 +1,14 @@
 build/
 .local-install
 __pycache__/
-app/
+/app/
 CloudLive-Windows-x64.zip
 *.log
 *.user
 
 dist/
 legacy/
-History/
+/History/
 EmojiCache/
 *.csv
 *.exe

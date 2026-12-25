@@ -11,7 +11,7 @@ Windows 多平台直播播放器，支持哔哩哔哩、斗鱼和抖音。可单
 | CloudLive-Setup-x64.exe | 选择可写安装目录，按需勾选桌面快捷方式，点“立即安装” |
 | CloudLive-Portable-x64.zip | 完整解压到可写目录，双击 CloudLive.exe |
 
-两个版本使用同一份播放器，需 WebView2 Runtime 和 Visual C++ x64 运行库。下载后可用 PowerShell 的 Get-FileHash 命令与发布页的 SHA256SUMS.txt 核对。安装包尚未做代码签名。
+两个版本使用同一份播放器，已附带 VC++ x64 动态库和 WebView2 在线安装引导。下载后可用 PowerShell 的 Get-FileHash 命令与发布页的 SHA256SUMS.txt 核对。安装包尚未做代码签名。
 
 ## 版本和操作日志
 
@@ -55,7 +55,7 @@ Windows 多平台直播播放器，支持哔哩哔哩、斗鱼和抖音。可单
 
 运行 `CloudLive.exe --playback-check` 可用当前登录状态做低音量联网回归。会实际进入直播间、切换清晰度并短时测试多屏播放，平台可能保留最后选择的档位。测试不写入本机观看历史，预览图仅在内存中检测，结果写入工作目录下的 `build/playback-check.log`。声音标记只表示 WebView2 报告有音频输出，安静片段可能为零。
 
-运行 `node verify-player.js` 离线验证三站视频层遮挡、显示恢复、丢帧计数、手动暂停、视频节点替换和斗鱼、B 站语音房的背景及麦位显示。正式版操作日志中的 `catalog.visible` 和 `room.first_frame` 分别记录列表准备完成和首次检测到可见视频帧的毫秒数。遇到画面异常时，可按时间查找 `room.video_repair`、`room.video_restored` 和 `room.video_retry`。抖音进房时若播放器持续报告解码失败，软件会自动重试一次，日志中可查看 `room.decode_error` 和 `room.decode_retry`。
+运行 `node tests/web/verify-player.js` 离线验证三站视频层遮挡、显示恢复、丢帧计数、手动暂停、视频节点替换和斗鱼、B 站语音房的背景及麦位显示。正式版操作日志中的 `catalog.visible` 和 `room.first_frame` 分别记录列表准备完成和首次检测到可见视频帧的毫秒数。遇到画面异常时，可按时间查找 `room.video_repair`、`room.video_restored` 和 `room.video_retry`。抖音进房时若播放器持续报告解码失败，软件会自动重试一次，日志中可查看 `room.decode_error` 和 `room.decode_retry`。
 
 在项目根目录运行 `app\CloudLive.exe --soak`，用隔离测试会话依次切换三个平台各两个直播间，检查播放器、礼物条、会员窗口和多屏。记录在 `build/soak.log`，其中时间单位为毫秒，播放状态按 B 站 1、斗鱼 2、抖音 4 相加。测试不会点击平台的支付或确认赠送按钮。`--account-check` 使用现有登录状态，验证原画、返回房间，并尝试打开斗鱼的数量框后关闭。
 
@@ -63,7 +63,11 @@ Windows 多平台直播播放器，支持哔哩哔哩、斗鱼和抖音。可单
 
 ## 运行环境
 
-Windows 7 SP1、Windows 10 和 Windows 11 均使用同一个 x64 程序。目标电脑需要与系统兼容的 Microsoft Visual C++ x64 运行库、Universal CRT、WebView2 Runtime、TLS 1.2 和有效根证书。压缩包不含浏览器内核。
+安装版和绿色版均附带所需的 VC++ x64 动态库，请保留程序目录中的 DLL。若提示缺失 MSVCP140 或 VCRUNTIME140，请重新完整解压或覆盖安装，也可使用[微软 VC++ x64 安装包](https://aka.ms/vs/17/release/vc_redist.x64.exe)修复。
+
+首次启动会检测系统的 WebView2 Runtime。Windows 10 和 11 缺少该组件时，点击「联网安装」即可运行内置的微软安装引导程序。无法直接联网时，可在其他电脑从[微软官网](https://developer.microsoft.com/microsoft-edge/webview2/#download)下载 Evergreen Standalone Installer 的 x64 版，复制到本机安装后点击「重新检测」。绿色版也会使用系统共享的 WebView2，压缩包不含完整浏览器内核。
+
+系统还需要 Universal CRT、TLS 1.2 和有效根证书。
 
 Windows 7 SP1 需要预装 WebView2 109。该内核已停止安全更新，建议只用游客模式。直播站点更新、证书或编解码器可能影响旧系统播放。当前已在 Windows 11 测试，Windows 7 和 10 尚未实机验证。
 
@@ -129,6 +133,13 @@ Windows 7 SP1 需要预装 WebView2 109。该内核已停止安全更新，建�
 
 CloudLive.exe --account-check 会使用实际应用账号查询昵称和关注人数，静音观看三站直播，尝试切换至原画并检查画面是否持续出帧，然后切回各平台核实昵称和房间。只在需要测试时运行，平台可能记录观看历史及画质偏好。结果写入当前工作目录的 account-check.log，不包含账号昵称、房间号或认证信息。原画可用性由平台权限、主播推流和网络状况决定。
 
+## 源码导航
+
+- 在 src/platforms 下按 bilibili、douyu、douyin 划分平台。各自的 catalog 负责分类、列表与搜索，account 负责昵称与关注。平台特有礼物或会员逻辑放在各自的 gifts 下。Platform.cpp 注册平台入口并组合网页脚本。
+- src/app 负责启动和运行环境检测。src/browser、src/web 提供浏览器集成与共用脚本。src/catalog、src/account、src/chat、src/gifts、src/playback、src/history、src/update 分别管理跨平台功能，src/ui 与 resources 存放通用控件和主题。
+- tests/native 存放播放器内置检查，tests/web 存放网页脚本测试。增加脚本时需同步更新 resources/assets.qrc 中的资源别名。
+- distribution 存放运行库准备及本机同步脚本。build.cmd 从 Visual Studio 的 x64 Redist 目录复制运行库，首次构建联网下载微软 WebView2 引导程序并检查数字签名。可提前将官方引导程序放入 build/MicrosoftEdgeWebview2Setup.exe。运行 app/CloudLive.exe --runtime-ui-test 可预览缺少组件时的界面，不会安装组件。
+
 ## 开发与验证
 
 本机记录读写及开播状态判断位于 WatchHistory.cpp，分区、账号历史和清除确认位于 HistoryPage.cpp。打包时准备 Python 3 和 Inno Setup 6.7，设置环境变量 ISCC 指向 ISCC.exe，或将其加入 PATH，运行 build.cmd 后再运行 python package.py。可选的本地配置 .local-install 填写已有安装目录的绝对路径，打包完成后将同步程序和两份说明文件。构建脚本只打包列明的程序、依赖、说明和第三方许可。dist 目录内包含同一程序的安装版、绿色版和校验文件。
@@ -139,14 +150,16 @@ CloudLive.exe --account-check 会使用实际应用账号查询昵称和关注�
 
 Browser.cpp 管理 WebView2 窗口，Http.cpp 下载分类和封面，SessionStore.cpp 管理加密保护。
 
+如需检查登录后的网页版聊天栏，可将下方 --test 换成 --webchat-check，使用当前登录状态进房并聚焦输入框，不输入或发送消息。运行 .\tests\verify.ps1 -RequireEditor 核对输入焦点和侧栏位置。
+
 在源码目录运行以下 PowerShell 命令进行约 100 秒的联网检查。默认选推荐列表第一个直播间。可在测试进程中设置 CLOUDLIVE_TEST_ROOM_0、CLOUDLIVE_TEST_ROOM_1、CLOUDLIVE_TEST_ROOM_2 为 B 站、斗鱼、抖音的数字房号，固定测试样本。请先关闭其他播放器测试实例。测试会选择公开房间、检查三站封面、切换布局并记录播放与聊天状态，不发送弹幕。直播间临时离线或网络过慢会影响结果。
 
 ```powershell
 Start-Process .\app\CloudLive.exe -ArgumentList '--test' -Wait
-.\verify.ps1
+.\tests\verify.ps1
 ```
 
-- Identity.cpp 和 identity.js 查询登录昵称。PlaybackBar.cpp 和 controls.js 管理音量、弹幕层和清晰度。运行 node verify-identity.js 可用模拟数据检查昵称、ID 回退和游客状态。一般播放和登录无需安装 Node.js。
+- Identity.cpp 和 identity.js 查询登录昵称。PlaybackBar.cpp 和 controls.js 管理音量、弹幕层和清晰度。运行 node tests/web/verify-identity.js 可用模拟数据检查昵称、ID 回退和游客状态。一般播放和登录无需安装 Node.js。
 - main.cpp 管理导航与选择。Stage.cpp 管理多屏布局和换房，RoomChat.cpp、chatFeed.js、chatSend.js 管理多屏聊天。theme.qss 管理界面配色。
 - Catalog.cpp、Categories.cpp、Tile.cpp 分别管理网络与分页、分类映射和缩略卡片。catalog.js 提取公开列表元数据。
 - Platform.cpp 处理地址，Room.cpp 管理加载、重试和停止。player.js 管理视频显示与声音，chat.js 控制聊天栏，Account.cpp 管理原生登录窗口，login.js 定位官方认证区域，LoginPopup.cpp 处理授权窗口，LoginQr.cpp 在内存中定位扫码图，不解析其内容或保存截图。
@@ -156,15 +169,15 @@ Start-Process .\app\CloudLive.exe -ArgumentList '--test' -Wait
 
 ## 实际流量与登录入口测试
 
-运行 CloudLive.exe --login-test 依次检查三站扫码和登录面板。login-test.log 中的 qt-qr-and-panel 表示扫码图加载后切换到了可交互的官方认证区域。游客测试仅切换登录类型并检查输入焦点和控件可见性，不填写账号，不点击发码、第三方授权或提交按钮。用 PowerShell 运行 .\verify-login.ps1 可核对短信、密码及切回短信的结果。sms-entry 表示找到验证码按钮，sms-visible 或 send-control 表示检测到可见控件，均不表示已验证发码。网络异常时先检查系统代理和 HTTPS 连接，尤其是斗鱼的独立认证域名 passport.douyu.com。运行 CloudLive.exe --auth-ui-test 可离线验证三组模拟控件，退出码 0 表示输入焦点、背景隐藏和弹层点击区域检查通过。该测试无法验证平台真实风控。
+运行 CloudLive.exe --login-test 依次检查三站扫码和登录面板。login-test.log 中的 qt-qr-and-panel 表示扫码图加载后切换到了可交互的官方认证区域。游客测试仅切换登录类型并检查输入焦点和控件可见性，不填写账号，不点击发码、第三方授权或提交按钮。用 PowerShell 运行 .\tests\verify-login.ps1 可核对短信、密码及切回短信的结果。sms-entry 表示找到验证码按钮，sms-visible 或 send-control 表示检测到可见控件，均不表示已验证发码。网络异常时先检查系统代理和 HTTPS 连接，尤其是斗鱼的独立认证域名 passport.douyu.com。运行 CloudLive.exe --auth-ui-test 可离线验证三组模拟控件，退出码 0 表示输入焦点、背景隐藏和弹层点击区域检查通过。该测试无法验证平台真实风控。
 
 在项目根目录运行以下命令可另行测量独立游客实例的 WebView2 网络字节。先在本机编译，确保已有 build 目录。每轮都会覆盖 build/traffic.json 与 build/phases.txt。原始 NetLog 可能包含临时网址和网络标识，勿公开分享。测试使用临时游客目录，结束后可删除本轮生成的 build/guest- 开头的目录和原始 NetLog。
 
 ```powershell
 Start-Process .\app\CloudLive.exe -ArgumentList '--audit' -Wait
-python measure.py
+python tests/measure.py
 Start-Process .\app\CloudLive.exe -ArgumentList '--audit-switch' -Wait
-python measure.py --switch
+python tests/measure.py --switch
 ```
 
 traffic.csv 和 switch.csv 按操作前 10 秒、操作后头 2 秒及随后 8 秒统计接收与发送字节。B、Y、D 分别代表哔哩哔哩、斗鱼、抖音。media 只计本机本次代理 CONNECT 能关联到的直播 CDN 套接字，切换网络或 CDN 后需重新核对映射。previous-busy-udp 为操作前 10 秒内至少收发 20000 字节的 UDP 套接字，不能据此判定所属平台。all-webview 包括本次 WebView2 的全部已记录 TCP 和 UDP 字节，涵盖其他正在播放的房间等，不含 Qt 直接下载的封面。各统计范围有重叠，不能相加。last_event_ms 为操作后最后一个事件的相对毫秒数，-1 表示没有。

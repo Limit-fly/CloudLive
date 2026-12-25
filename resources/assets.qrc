@@ -1,0 +1,41 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="webview-setup">../build/MicrosoftEdgeWebview2Setup.exe</file>
+    <file>theme.qss</file>
+    <file>CloudLive.ico</file>
+    <file>icons/bilibili.png</file>
+    <file>icons/douyu.png</file>
+    <file>icons/douyin.png</file>
+    <file alias="bilibili/catalog.js">../src/platforms/bilibili/catalog/catalog.js</file>
+    <file alias="bilibili/following.js">../src/platforms/bilibili/account/following.js</file>
+    <file alias="bilibili/identity.js">../src/platforms/bilibili/account/identity.js</file>
+    <file alias="bilibili/search.js">../src/platforms/bilibili/catalog/search.js</file>
+    <file alias="douyin/catalog.js">../src/platforms/douyin/catalog/catalog.js</file>
+    <file alias="douyin/following.js">../src/platforms/douyin/account/following.js</file>
+    <file alias="anchor.js">../src/platforms/douyin/gifts/anchor.js</file>
+    <file alias="douyin/identity.js">../src/platforms/douyin/account/identity.js</file>
+    <file alias="douyin/search.js">../src/platforms/douyin/catalog/search.js</file>
+    <file alias="douyu/following.js">../src/platforms/douyu/account/following.js</file>
+    <file alias="diamonds.js">../src/platforms/douyu/gifts/diamonds.js</file>
+    <file alias="douyuBag.js">../src/platforms/douyu/gifts/douyuBag.js</file>
+    <file alias="douyu/identity.js">../src/platforms/douyu/account/identity.js</file>
+    <file alias="douyu/search.js">../src/platforms/douyu/catalog/search.js</file>
+    <file alias="login.js">../src/web/account/login.js</file>
+    <file alias="catalog.js">../src/web/catalog/catalog.js</file>
+    <file alias="following.js">../src/web/catalog/following.js</file>
+    <file alias="search.js">../src/web/catalog/search.js</file>
+    <file alias="chat.js">../src/web/chat/chat.js</file>
+    <file alias="chatFeed.js">../src/web/chat/chatFeed.js</file>
+    <file alias="chatLimit.js">../src/web/chat/chatLimit.js</file>
+    <file alias="chatOverlay.js">../src/web/chat/chatOverlay.js</file>
+    <file alias="chatSend.js">../src/web/chat/chatSend.js</file>
+    <file alias="emotes.js">../src/web/chat/emotes.js</file>
+    <file alias="commerce.js">../src/web/gifts/commerce.js</file>
+    <file alias="gifts.js">../src/web/gifts/gifts.js</file>
+    <file alias="giftSheet.js">../src/web/gifts/giftSheet.js</file>
+    <file alias="controls.js">../src/web/playback/controls.js</file>
+    <file alias="player.js">../src/web/playback/player.js</file>
+    <file alias="webTheme.js">../src/web/webTheme.js</file>
+    <file alias="loginProbe.js">../tests/web/loginProbe.js</file>
+  </qresource>
+</RCC>

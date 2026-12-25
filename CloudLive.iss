@@ -2,7 +2,7 @@
 [Setup]
 AppId=Limit-fly.CloudLive
 AppName={#Name}
-AppVersion=1.1.8
+AppVersion=1.1.9
 AppPublisher=Limit-fly
 AppPublisherURL=https://github.com/Limit-fly/CloudLive
 DefaultDirName={localappdata}\Programs\CloudLive
@@ -16,7 +16,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=6.1sp1
 OutputDir=dist
 OutputBaseFilename=CloudLive-Setup-x64
-SetupIconFile=CloudLive.ico
+SetupIconFile=resources\CloudLive.ico
 UninstallDisplayIcon={app}\CloudLive.exe
 Compression=lzma2
 SolidCompression=yes
@@ -63,7 +63,7 @@ WizardPreparing=准备安装
 WizardInstalling=正在安装
 InstallingLabel=正在安装云上直播，请稍候。
 FinishedHeadingLabel=云上直播已安装
-FinishedLabel=现在可以从开始菜单打开云上直播。
+FinishedLabel=启动时会检查播放环境。若缺少 WebView2，请按照提示联网安装。
 FinishedLabelNoIcons=安装完成。
 ClickFinish=点击“完成”退出安装程序。
 StatusCreateDirs=正在创建目录…

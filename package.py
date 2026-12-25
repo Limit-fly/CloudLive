@@ -1,11 +1,12 @@
 """Build both releases from an explicit list. Never package the running app directory."""
 from pathlib import Path
+from distribution.sync_install import sync, VC_FILES
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib, os, shutil, subprocess, struct, re
 
 root = Path(__file__).resolve().parent
 os.chdir(root)
-version = re.search(r'CLOUDLIVE_VERSION "([0-9]+\.[0-9]+\.[0-9]+)"', (root/'Version.h').read_text(encoding='utf-8-sig')).group(1)
+version = re.search(r'CLOUDLIVE_VERSION "([0-9]+\.[0-9]+\.[0-9]+)"', (root/'src/app/Version.h').read_text(encoding='utf-8-sig')).group(1)
 if 'AppVersion='+version not in (root/'CloudLive.iss').read_text(encoding='utf-8-sig').splitlines():
     raise ValueError("Version.h and CloudLive.iss must have the same version")
 dist = root / 'dist'
@@ -15,16 +16,20 @@ files = ['CloudLive.exe', 'WebView2Loader.dll', 'platforms/qwindows.dll',
          'styles/qwindowsvistastyle.dll']
 files += ['Qt5'+x+'.dll' for x in ('Core','Gui','Widgets','Network','Concurrent')]
 files += ['imageformats/q'+x+'.dll' for x in ('gif','jpeg','ico','webp')]
+files.extend(VC_FILES)
 source = {f: root/'app'/f for f in files}
 source['CloudLive.exe'] = root/'build/player/CloudLive.exe'
 exe = source['CloudLive.exe']
-if not exe.exists() or any(p.stat().st_mtime_ns > exe.stat().st_mtime_ns
-        for pattern in ('*.cpp', '*.h', '*.js', '*.qss', 'assets.qrc', 'CMakeLists.txt')
-        for p in root.glob(pattern) if not p.name.startswith('verify-')):
+inputs = [root/'CMakeLists.txt', root/'build/MicrosoftEdgeWebview2Setup.exe',
+          root/'tests/web/loginProbe.js']
+for folder in ('src', 'resources', 'tests/native'):
+    inputs.extend(p for p in (root/folder).rglob('*') if p.is_file())
+if not exe.exists() or any(p.stat().st_mtime_ns > exe.stat().st_mtime_ns for p in inputs):
     raise RuntimeError('Run build.cmd before packaging')
 objects = root/'build/player/CMakeFiles/CloudLive.dir'
-header_time = max(p.stat().st_mtime_ns for p in root.glob('*.h'))
-if any(p.stat().st_mtime_ns < header_time for p in objects.glob('*.cpp.obj')):
+header_time = max(p.stat().st_mtime_ns for p in inputs if p.suffix == '.h')
+expected = [objects / (str(p.relative_to(root)) + '.obj') for p in inputs if p.suffix == '.cpp']
+if any(not p.is_file() or p.stat().st_mtime_ns < header_time for p in expected):
     raise RuntimeError('Stale objects detected. Run build.cmd for a clean build.')
 for name in ['README.md','使用说明.md','licenses/GPLv3.txt','licenses/LGPLv3.txt',
              'licenses/Qt.txt','licenses/WebView2-LICENSE.txt','licenses/WebView2-NOTICE.txt']:
@@ -52,5 +57,5 @@ with (dist/'SHA256SUMS.txt').open('w',encoding='utf-8',newline='\n') as out:
         print(hashlib.sha256(file.read_bytes()).hexdigest(),file.name,sep='  ',file=out)
         print(file.name,file.stat().st_size)
 
-from sync_install import sync
+sync(bundle,root/'本地版')
 sync(bundle)

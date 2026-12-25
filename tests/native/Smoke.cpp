@@ -1,0 +1,254 @@
+#include "Smoke.h"
+#include "playback/Stage.h"
+#include <QRegularExpression>
+#include <QApplication>
+#include <QFile>
+#include <QDateTime>
+#include <QTextStream>
+#include <QSlider>
+#include <QComboBox>
+#include <QWheelEvent>
+#include <QStandardItemModel>
+
+static void mark(QString phase, Room **rooms){
+    QFile f("build/phases.txt");
+    if(!f.open(QFile::Append))return;
+    QTextStream out(&f);
+    out<<QDateTime::currentMSecsSinceEpoch()<<" "<<phase;
+    for(int i=0;i<3;i++)out<<" "<<int(rooms[i]->active&&rooms[i]->playing);
+    out<<"\n";
+}
+void runAudit(Catalog *cat,Room **rooms,std::function<void(int)> select,std::function<void(int)> include){
+    QFile f("build/phases.txt");
+    if(!f.open(QFile::WriteOnly))return;
+    mark("catalog-B",rooms);
+    auto at=[=](int t,QString name,std::function<void()> action){
+        QTimer::singleShot(1000*t,Qt::PreciseTimer,qApp,[=]{
+            mark(name,rooms);
+            action();
+        });
+    };
+    if(qApp->arguments().contains("--audit-switch")){
+        at(1,"catalog-Y",[=]{select(1);});
+        at(4,"play-Y",[=]{cat->picked(Channel{"999","斗鱼测试",{}, {}});});
+        at(16,"catalog-D",[=]{select(2);});
+        at(25,"play-D",[=]{
+            auto id=cat->tiles[0]->item.id;
+            cat->picked(Channel{id.isEmpty()?"725644733082":id,"抖音测试",{},{}});
+        });
+        at(43,"switch-from-D",[=]{select(0);});
+        at(55,"catalog-D2",[=]{select(2);});
+        at(56,"multi-D",[=]{select(3);});
+        at(61,"add-Y",[=]{include(1);});
+        at(71,"remove-Y",[=]{include(1);});
+        at(84,"end",[]{qApp->quit();});
+        return;
+    }
+    for(int i=0;i<3;i++){
+        if(i)at(i*26,"catalog-"+QString("BYD").mid(i,1),[=]{select(i);});
+        at(10+i*26,"play-"+QString("BYD").mid(i,1),[=]{
+            QString id=QStringList{"7734200","6867600","725644733082"}[i];
+            if(i==2&&!cat->tiles[0]->item.id.isEmpty())id=cat->tiles[0]->item.id;
+            cat->picked(Channel{id,"流量测试 · "+id,{},{}});
+        });
+    }
+    at(78,"multi-D",[=]{select(3);});
+    at(80,"multi-DB",[=]{include(0);});
+    at(85,"multi-DBY",[=]{include(1);});
+    at(103,"remove-B",[=]{include(0);});
+    at(116,"remove-Y",[=]{include(1);});
+    at(129,"add-B",[=]{include(0);});
+    at(142,"remove-D",[=]{include(2);});
+    at(155,"leave-multi",[=]{select(1);});
+    at(169,"end",[]{qApp->quit();});
+}
+static void logResult(QString line){
+    QFile f("check.log");
+    if(f.open(QFile::Append))f.write((line+"\n").toUtf8());
+}
+void runSmoke(Catalog *cat,Room **rooms,std::function<void(int)> select,std::function<void(int)> include,QPushButton *chat){
+    // Optional isolated pass for providers whose menus load after the normal sample.
+    bool single=false;
+    int site=qEnvironmentVariableIntValue("CLOUDLIVE_TEST_QUALITY",&single);
+    const bool webChatCheck=qApp->arguments().contains("--webchat-check");
+    if(!webChatCheck&&single&&site>=0&&site<3){
+        select(site);
+        auto q=chat->window()->findChild<QComboBox*>("quality");
+        QTimer::singleShot(7000,[=]{cat->tiles[0]->click();});
+        QTimer::singleShot(18000,[=]{
+            for(int j=q->count()-1;j>=0;--j){
+                auto item=static_cast<QStandardItemModel*>(q->model())->item(j);
+                if(!q->isEnabled()||!item->isEnabled()||j==q->currentIndex()||!q->itemData(j).isValid())continue;
+                auto goal=q->itemData(j).toString();
+                q->activated(j);
+                QTimer::singleShot(6500,[=]{
+                    rooms[site]->web->runJavaScript("[window.cloudControls?.state()[1],window.cloudPlayer?.stat()[1]]",
+                        [goal](QVariant value){
+                            auto state=value.toList();
+                            QFile f("quality-test.log");
+                            if(f.open(QFile::WriteOnly))f.write((goal+" / "+state.value(0).toString()+" / "+state.value(1).toString()+"px").toUtf8());
+                            qApp->exit(state.value(0).toString()==goal&&state.value(1).toInt()>0?0:32);
+                        });
+                });
+                return;
+            }
+            qApp->exit(31);
+        });
+        QTimer::singleShot(30000,[]{qApp->exit(33);});
+        return;
+    }
+    QFile f("check.log");
+    if(!f.open(QFile::WriteOnly))return;
+    for(int i=0;i<3;i++){
+        int at=i*20000;
+        if(!webChatCheck)QTimer::singleShot(at+13900,Qt::PreciseTimer,qApp,[=]{
+            auto window=chat->window();
+            window->findChild<QSlider*>("volume")->setValue(37);
+            for(auto b:window->findChildren<QPushButton*>())if(b->text()=="弹幕")b->click();
+        });
+        if(!webChatCheck)for(int offset:{15800,19300})QTimer::singleShot(at+offset,Qt::PreciseTimer,qApp,[=]{
+            auto q=chat->window()->findChild<QComboBox*>("quality");
+            rooms[i]->web->runJavaScript(R"JS(JSON.stringify([window.cloudControls?.state(),
+                document.querySelector('[data-cloud-video]')?.volume,
+                document.querySelector('#cloud-comments')?.childElementCount]))JS",[i,offset](QVariant value){
+                logResult(QString("controls %1 %2 ").arg(i).arg(offset)+value.toString());
+            });
+            if(offset==15800&&q->isEnabled()){
+                for(int j=q->count()-1;j>=0;--j){
+                    if(!q->itemData(j).isValid()||j==q->currentIndex()||
+                       !static_cast<QStandardItemModel*>(q->model())->item(j)->isEnabled())continue;
+                    logResult("choose "+q->itemText(j));
+                    q->activated(j);
+                    break;
+                }
+            }
+        });
+        if(i)QTimer::singleShot(at,[=]{select(i);});
+        // Only focus an existing editor. Never type or submit a live message.
+        for(int delay:{18000,19000})QTimer::singleShot(at+delay,[=]{
+            rooms[i]->web->runJavaScript(R"JS((()=>{
+                const p=document.querySelector('[data-cloud-chat]:not([data-cloud-below])');
+                if(!p)return 'missing';
+                const e=[...p.querySelectorAll('textarea.chat-input,.ChatSend-txt,[contenteditable=true],textarea')]
+                    .find(n=>n.offsetHeight&&!n.disabled&&!n.readOnly);
+                const s=getComputedStyle(p),r=p.getBoundingClientRect();
+                const corners=['TopLeft','TopRight','BottomLeft','BottomRight'].every(k=>s['border'+k+'Radius']==='0px');
+                const stable=corners&&Math.abs(r.right-innerWidth)<1&&r.top===0&&r.height===innerHeight&&
+                    p.clientHeight===p.offsetHeight&&p.clientWidth===p.offsetWidth&&p.scrollLeft===0&&p.scrollTop===0;
+                const result=[+stable,r.left,r.width,r.height,+(!!e),+(!!e&&e===document.activeElement),
+                    e?.getBoundingClientRect().bottom??0];
+                if(e&&e!==document.activeElement)e.focus({preventScroll:true});
+                return result.join(' ');
+            })())JS",[i,delay](QVariant v){logResult(QString("webchat %1 %2 ").arg(i).arg(delay)+v.toString());});
+        });
+        QTimer::singleShot(at+15000,chat,&QPushButton::click);
+        QTimer::singleShot(at+17000,chat,&QPushButton::click);
+        QTimer::singleShot(at+9500,[=]{
+            logResult(QString("list %1 count %2 images %3").arg(i).arg(cat->channelCount()).arg(cat->imageCount()));
+            auto tile=cat->tiles[0];
+            auto first=tile->item.id;
+            auto wheel=[&](int dy){
+                QPoint p=tile->rect().center();
+                QWheelEvent event(p,tile->mapToGlobal(p),QPoint(),QPoint(0,dy),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+                QApplication::sendEvent(tile,&event);
+            };
+            wheel(-120);
+            bool moved=cat->currentPage()==1&&tile->item.id!=first;
+            wheel(120);wheel(120);
+            logResult(QString("wheel %1 down=%2 back=%3").arg(i).arg(moved).arg(cat->currentPage()==0&&tile->item.id==first));
+            const auto room=qEnvironmentVariable(QString("CLOUDLIVE_TEST_ROOM_%1").arg(i).toLatin1().constData());
+            if(QRegularExpression("^[0-9]{2,20}$").match(room).hasMatch()){
+                logResult("room "+room);
+                cat->picked(Channel{room,"直播间回归测试",{},{}});
+            }else{
+                logResult("room "+cat->tiles[0]->item.id);
+                cat->tiles[0]->click();
+            }
+        });
+    }
+    QTimer::singleShot(60500,[=]{select(3);});
+    QTimer::singleShot(74500,chat,&QPushButton::click);
+    QTimer::singleShot(78000,chat,&QPushButton::click);
+    QTimer::singleShot(63000,[=]{include(0);});
+    QTimer::singleShot(72000,[=]{include(1);});
+    QTimer::singleShot(89000,[=]{include(0);});
+    QTimer::singleShot(92000,[=]{include(1);});
+    QTimer::singleShot(95000,[=]{
+        select(0);
+        for(auto b:chat->window()->findChildren<QPushButton*>())
+            if(b->text()=="选直播间"&&b->isVisible())b->click();
+    });
+    for(int t:{16,18,28,36,38,48,56,58,62,71,76,82,87,91,94,98}){
+        QTimer::singleShot(t*1000,[=]{
+            if(t==16||t==36||t==56||t==76)
+                logResult(QString("restore %1 visible=%2").arg(t).arg(chat->isVisible()&&chat->isEnabled()&&chat->text()=="显示聊天"));
+            cat->reader->runJavaScript("JSON.stringify([location.href==='about:blank',performance.getEntriesByType('resource').length])",[t](QVariant v){
+                logResult(QString("catalog %1 ").arg(t)+v.toString());
+            });
+            for(int i=0;i<3;i++){
+                auto stage=static_cast<Stage*>(rooms[i]->parentWidget());
+                auto dock=stage->chats[i];
+                logResult(QString("dock %1 %2 visible=%3 overlap=%4").arg(t).arg(i).arg(dock->isVisible())
+                    .arg(dock->isVisible()&&dock->geometry().intersects(rooms[i]->geometry())));
+                auto prefix=QString("%1 %2 ").arg(t).arg(i);
+                rooms[i]->web->runJavaScript(R"JS(JSON.stringify([
+                    location.hostname,window.cloudPlayer?.stat()?.slice(0,7),window.cloudChat?.stat(),
+                    document.querySelectorAll('video,audio').length,location.href==='about:blank',
+                    performance.getEntriesByType('resource').length,innerWidth
+                ]))JS",[prefix](QVariant v){logResult(prefix+v.toString());});
+            }
+        });
+    }
+    QTimer::singleShot(100000,qApp,&QApplication::quit);
+}
+
+// Isolated manual-pause and stalled decoder checks. No account or checkout actions.
+void runExercise(Catalog *cat,Room **rooms,std::function<void(int)> select){
+    QFile out("build/exercise.log");out.open(QFile::WriteOnly);out.close();
+    auto log=[](QString s){QFile f("build/exercise.log");if(f.open(QFile::Append))f.write((s+"\n").toUtf8());};
+    auto at=[](int ms,std::function<void()> fn){QTimer::singleShot(ms,Qt::PreciseTimer,qApp,fn);};
+    auto button=[=](QString title){
+        for(auto b:cat->findChildren<QPushButton*>())if(b->isVisible()&&b->text()==title&&b->isEnabled()){
+            b->click();log("clicked "+title);return;
+        }
+        log("missing "+title);
+    };
+    auto r=rooms[0];
+    at(5500,[=]{cat->tiles[0]->click();});
+    at(6000,[=]{cat->window()->grab().scaledToWidth(800,Qt::SmoothTransformation).save("build/loading.png");});
+    auto pause=[=]{r->web->runJavaScript("document.querySelector('video[data-cloud-video]')?.click()");};
+    auto sample=[=](QString phase){
+        const int generation=r->revision();
+        r->web->runJavaScript("[window.cloudPlayer?.pausedByUser(),window.cloudPlayer?.stat()[3]]",[=](QVariant v){
+            log(phase+QString(" revision=%1 paused=%2 frames=%3").arg(generation).arg(v.toList().value(0).toBool()).arg(v.toList().value(1).toInt()));
+        });
+    };
+    at(14500,pause);
+    at(15500,[=]{sample("pause");});
+    at(28000,[=]{sample("held");});
+    at(29000,pause);
+    at(33000,[=]{
+        sample("resumed");
+        // Freeze only the observation in the test document. Media and network remain untouched.
+        r->web->runJavaScript("(()=>{const p=window.cloudPlayer;if(!p)return;const stat=p.stat,n=stat()[3];p.stat=()=>{const s=stat();s[3]=n;return s}})()");
+    });
+    at(53000,[=]{sample("recovered");});
+    at(56000,[=]{sample("progress");});
+    int base=57000;
+    for(int i=0;i<3;++i){
+        at(base,[=]{
+            if(i)select(i);
+            else for(auto b:cat->window()->findChildren<QPushButton*>())if(b->text()=="选直播间"&&b->isVisible())b->click();
+        });
+        at(base+7600,[=]{button("下一页");button("上一页");button("刷新列表");});
+        base+=9000;
+        auto choices=categories(i);
+        for(int j=1;j<choices.size();++j){
+            at(base,[=]{button(choices[j].name);});
+            base+=900;
+        }
+        at(base,[=]{button("关注");});base+=1300;
+        at(base,[=]{button(choices.first().name);});base+=1000;
+    }
+    at(base,[=]{log("done");qApp->quit();});
+}
