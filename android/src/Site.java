@@ -15,6 +15,7 @@ enum Site {
     final String[] groups;
     final int icon;
     Site(String n,String k,String h,int i,String g){name=n;key=k;host=h;icon=i;groups=g.split(" ");}
+    String label(){return Ui.tr(name);}
     String home(){return "https://"+host+"/";}
     boolean allows(Uri u){
         String domain=u.getHost(),root=key+".com";

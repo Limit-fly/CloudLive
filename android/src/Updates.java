@@ -42,9 +42,9 @@ final class Updates {
     private boolean valid(){return !app.isDestroyed()&&!app.isFinishing()&&!app.stopped;}
     private void note(String msg){if(valid())Toast.makeText(app,msg,Toast.LENGTH_LONG).show();}
     void check(boolean manual){
-        if(busy){if(manual)note("正在检查或下载更新");return;}
+        if(busy){if(manual)note(Ui.tr("正在检查或下载更新"));return;}
         busy=true;
-        if(manual)note("云上直播 Android v"+installed.versionName+" · 正在检查更新");
+        if(manual)note(Ui.tr("云上直播 Android v")+installed.versionName+Ui.tr(" · 正在检查更新"));
         new Thread(()->{
             try{
                 HttpURLConnection c=get("https://api.github.com/repos/"+ReleasePolicy.REPO+"/releases?per_page=50");
@@ -70,19 +70,19 @@ final class Updates {
                 android.util.Log.i("CloudLive","Android release check complete, upgrade="+(file!=null));
                 app.runOnUiThread(()->{
                     busy=false;if(!valid())return;
-                    if(file==null){if(manual)note("当前已是最新 Android 版本 v"+installed.versionName);return;}
+                    if(file==null){if(manual)note(Ui.tr("当前已是最新 Android 版本 v")+installed.versionName);return;}
                     asset=file;version=next;
-                    LinearLayout box=app.u.box(true);Dialog d=app.u.dialog("新版本 v"+version,box);
-                    box.addView(app.u.label("保留登录、历史和设置，安装由系统确认",14,Ui.MUTED));
-                    box.addView(app.u.pill("下载并更新",true,()->{d.dismiss();download();}));
-                    box.addView(app.u.pill("稍后再说",false,d::dismiss));
+                    LinearLayout box=app.u.box(true);Dialog d=app.u.dialog(Ui.tr("新版本 v")+version,box);
+                    box.addView(app.u.label(Ui.tr("保留登录、历史和设置，安装由系统确认"),14,Ui.MUTED));
+                    box.addView(app.u.pill(Ui.tr("下载并更新"),true,()->{d.dismiss();download();}));
+                    box.addView(app.u.pill(Ui.tr("稍后再说"),false,d::dismiss));
                 });
-            }catch(Exception e){android.util.Log.i("CloudLive","Android release check failed: "+e.getClass().getSimpleName());app.runOnUiThread(()->{busy=false;if(manual)note("无法连接 GitHub，请稍后重试");});}
+            }catch(Exception e){android.util.Log.i("CloudLive","Android release check failed: "+e.getClass().getSimpleName());app.runOnUiThread(()->{busy=false;if(manual)note(Ui.tr("无法连接 GitHub，请稍后重试"));});}
         },"Android-releases").start();
     }
     void download(){
         if(busy)return;
-        busy=true;note("正在下载并校验安装包");
+        busy=true;note(Ui.tr("正在下载并校验安装包"));
         new Thread(()->{
             File part=new File(app.getCacheDir(),"update.part");
             try{
@@ -100,7 +100,7 @@ final class Updates {
                 app.runOnUiThread(()->{busy=false;if(valid())install();});
             }catch(Exception e){
                 part.delete();
-                app.runOnUiThread(()->{busy=false;note("下载或校验失败，已停止安装");});
+                app.runOnUiThread(()->{busy=false;note(Ui.tr("下载或校验失败，已停止安装"));});
             }
         },"Android-download").start();
     }
@@ -121,7 +121,7 @@ final class Updates {
     void resume(){
         if(!permission)return;permission=false;
         if(app.getPackageManager().canRequestPackageInstalls())install();
-        else note("未允许安装，已取消更新");
+        else note(Ui.tr("未允许安装，已取消更新"));
     }
     private void install(){
         try{
@@ -132,6 +132,6 @@ final class Updates {
             }
             app.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(UpdateFile.URI,"application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        }catch(Exception e){permission=false;note("无法打开系统安装界面，请检查安装权限");}
+        }catch(Exception e){permission=false;note(Ui.tr("无法打开系统安装界面，请检查安装权限"));}
     }
 }

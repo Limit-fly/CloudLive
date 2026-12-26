@@ -19,7 +19,7 @@ final class GiftOrder {
     void begin(JSONArray args){
         args.put(key);
         web.js(web.script("giftSheet")+"("+args+")",this::result);
-        web.postDelayed(()->{if(!finished)end(attempted?"未确认结果，请核对平台记录，勿重复提交":"已取消超时操作");},60000);
+        web.postDelayed(()->{if(!finished)end(attempted?Ui.tr("未确认结果，请核对平台记录，勿重复提交"):Ui.tr("已取消超时操作"));},60000);
     }
     void result(String raw){
         if(finished||web.dead)return;
@@ -28,24 +28,24 @@ final class GiftOrder {
             try{end(new JSONObject(raw).getString("status"));return;}catch(JSONException ignored){}
         }
         if(state.equals("confirming")){
-            if(confirmed){end("待确认状态异常，请核对平台记录");return;}
+            if(confirmed){end(Ui.tr("待确认状态异常，请核对平台记录"));return;}
             LinearLayout body=gifts.p.u.box(true);
-            confirm=gifts.p.u.dialog("斗鱼消费确认",body);
+            confirm=gifts.p.u.dialog(Ui.tr("斗鱼消费确认"),body);
             TextView detail=gifts.p.u.label(summary,15,Ui.INK);detail.setSingleLine(false);body.addView(detail);
-            body.addView(gifts.p.u.pill("确认扣费",true,()->{
+            body.addView(gifts.p.u.pill(Ui.tr("确认扣费"),true,()->{
                 if(finished||confirmed)return;
                 confirmed=true;confirm.dismiss();polls=0;
                 web.js("window.cloudOrder?.confirm('"+key+"')",this::result);
             }));
-            body.addView(gifts.p.u.pill("取消",false,()->end("已取消确认")));
-            confirm.setOnCancelListener(x->end("已取消确认"));
+            body.addView(gifts.p.u.pill(Ui.tr("取消"),false,()->end(Ui.tr("已取消确认"))));
+            confirm.setOnCancelListener(x->end(Ui.tr("已取消确认")));
             return;
         }
         if(!state.isEmpty()&&!state.matches("ready|submitted|preparing|confirmed|null")){
             end(state);return;
         }
         if(++polls>100||"null".equals(raw)){
-            end(attempted?"请核对平台记录，勿重复赠送":"平台未提供有效赠送入口");return;
+            end(attempted?Ui.tr("请核对平台记录，勿重复赠送"):Ui.tr("平台未提供有效赠送入口"));return;
         }
         boolean commit=state.equals("ready")&&!attempted;
         web.postDelayed(()->{

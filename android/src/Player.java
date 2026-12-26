@@ -40,22 +40,22 @@ final class Player {
         web.getSettings().setLoadWithOverviewMode(false);
         picture.addView(web);
         if(a.multi&&!a.players.isEmpty())mute=true;
-        status=u.label("正在进入"+r.site.name+"直播间…",14,WHITE);status.setGravity(Gravity.CENTER);
+        status=u.label(Ui.tr("正在进入")+r.site.label()+Ui.tr("直播间…"),14,WHITE);status.setGravity(Gravity.CENTER);
         status.setBackgroundColor(0xff15161c);status.setOnClickListener(v->{if(app.full)app.toggleFull();else app.render();});
         picture.addView(status);
         body.addView(picture,a.wide()&&!a.multi?share():fill());
         chat=u.box(true);chat.setBackgroundColor(WHITE);chat.setPadding(u.dp(10),u.dp(6),u.dp(10),u.dp(6));
         TextView title=u.label(r.author.isEmpty()?r.title:r.author+" · "+r.title,15,INK);
         title.setTypeface(Typeface.DEFAULT_BOLD);chat.addView(title,-1,u.dp(30));
-        lines=u.label("等待聊天消息…",14,MUTED);lines.setSingleLine(false);lines.setLineSpacing(u.dp(4),1);
+        lines=u.label(Ui.tr("等待聊天消息…"),14,MUTED);lines.setSingleLine(false);lines.setLineSpacing(u.dp(4),1);
         messages=new ScrollView(a);messages.setVerticalScrollBarEnabled(false);messages.addView(lines);chat.addView(messages,fill());
-        LinearLayout composer=u.box(false);editor=u.field("说点什么…");
-        composer.addView(editor,share());send=u.pill("发送",true,this::submit);composer.addView(send);
-        chat.addView(composer,-1,u.dp(40));chat.setMinimumHeight(0);
+        LinearLayout composer=u.box(false);u.spacing(composer,6);editor=u.field(Ui.tr("说点什么…"));
+        composer.addView(editor,share());send=u.pill(Ui.tr("发送"),true,this::submit);composer.addView(send);
+        chat.addView(composer,-1,u.dp(36));chat.setMinimumHeight(0);
         if(a.wide()&&!a.multi)body.addView(chat,u.dp(295),-1);else body.addView(chat,fill());
         showChat=!a.full&&!a.multi&&!a.wide()&&a.prefs.getBoolean("chat",true);
         chat.setVisibility(showChat?View.VISIBLE:View.GONE);
-        view.addView(body,fill());view.addView(u.rail(toolbar),-1,u.dp(44));tools();
+        view.addView(body,fill());view.addView(u.rail(toolbar),-1,u.dp(38));tools();
         if(a.full)immersive(true);
         web.setOnTouchListener((v,event)->{
             if(!a.full)return false;
@@ -97,7 +97,7 @@ final class Player {
         if(room.site==Site.Y&&path.matches("/[0-9]{1,20}/?"))return path;
         return path.matches("/"+room.id+"/?")?path:"";
     }
-    void fail(){status.setVisibility(View.VISIBLE);status.setText("暂未出画 · 轻触重试或登录");}
+    void fail(){status.setVisibility(View.VISIBLE);status.setText(Ui.tr("暂未出画 · 轻触重试或登录"));}
     void close(){
         if(identity!=null)identity.dispose();
         if(gifts!=null)gifts.dialog.dismiss();
@@ -106,24 +106,24 @@ final class Player {
     }
     void tools(){
         toolbar.removeAllViews();
-        toolbar.addView(u.pill(room.site.name+" · 换房",false,()->app.select(room.site)));
-        toolbar.addView(u.pill(mute?"取消静音":"静音",mute,()->{mute=!mute;save();tools();}));
-        toolbar.addView(u.pill("聊天",showChat,()->{
+        toolbar.addView(u.pill(room.site.label()+Ui.tr(" · 换房"),false,()->app.select(room.site)));
+        toolbar.addView(u.pill(mute?Ui.tr("取消静音"):Ui.tr("静音"),mute,()->{mute=!mute;save();tools();}));
+        toolbar.addView(u.pill(Ui.tr("聊天"),showChat,()->{
             showChat=!showChat;chat.setVisibility(showChat?View.VISIBLE:View.GONE);
             if(!app.multi&&!app.wide())app.prefs.edit().putBoolean("chat",showChat).apply();
             app.hideKeyboard();tools();
         }));
-        toolbar.addView(u.pill("礼物",false,()->{
-            if(!seen||web.dead){toast("直播间尚未就绪");return;}
+        toolbar.addView(u.pill(Ui.tr("礼物"),false,()->{
+            if(!seen||web.dead){toast(Ui.tr("直播间尚未就绪"));return;}
             gifts=new Gifts(this);
         }));
         toolbar.addView(u.pill(Membership.title(room.site),false,()->membership=new Membership(this)));
-        toolbar.addView(u.pill("弹幕",danmaku,()->{danmaku=!danmaku;save();tools();}));
-        toolbar.addView(u.pill("清晰度",false,this::qualityMenu));
-        toolbar.addView(u.pill("音量",false,this::soundMenu));
-        toolbar.addView(u.pill(app.full?"退出全屏":"全屏",false,app::toggleFull));
-        toolbar.addView(u.pill("刷新",false,app::render));
-        if(!app.multi)toolbar.addView(u.pill(app.names.containsKey(room.site)?"账号":"登录",false,app::account));
+        toolbar.addView(u.pill(Ui.tr("弹幕"),danmaku,()->{danmaku=!danmaku;save();tools();}));
+        toolbar.addView(u.pill(Ui.tr("清晰度"),false,this::qualityMenu));
+        toolbar.addView(u.pill(Ui.tr("音量"),false,this::soundMenu));
+        toolbar.addView(u.pill(app.full?Ui.tr("退出全屏"):Ui.tr("全屏"),false,app::toggleFull));
+        toolbar.addView(u.pill(Ui.tr("刷新"),false,app::render));
+        if(!app.multi)toolbar.addView(u.pill(app.names.containsKey(room.site)?Ui.tr("账号"):Ui.tr("登录"),false,app::account));
     }
     void save(){
         String k=room.site.key;app.prefs.edit().putInt(k+"Volume",volume).putBoolean(k+"Mute",mute).putBoolean(k+"Danmaku",danmaku).apply();audio();
@@ -132,23 +132,23 @@ final class Player {
         web.js("window.cloudPlayer?.audio("+!mute+");window.cloudControls?.configure("+volume+","+danmaku+")",null);
     }
     void soundMenu(){
-        LinearLayout box=u.box(true);Dialog d=u.dialog(room.site.name+"音量",box);
+        LinearLayout box=u.box(true);Dialog d=u.dialog(room.site.label()+Ui.tr("音量"),box);
         SeekBar seek=new SeekBar(app);seek.setProgress(volume);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar b,int n,boolean user){if(user){volume=n;mute=n==0;save();}}
             public void onStartTrackingTouch(SeekBar b){}
             public void onStopTrackingTouch(SeekBar b){tools();}
         });
-        box.addView(seek,-1,u.dp(52));box.addView(u.pill("完成",true,d::dismiss));
+        box.addView(seek,-1,u.dp(52));box.addView(u.pill(Ui.tr("完成"),true,d::dismiss));
     }
     void qualityMenu(){
         JSONArray rows=quality==null?null:quality.optJSONArray(0);
-        if(rows==null||rows.length()==0){toast("平台暂未提供画质选项");return;}
-        LinearLayout box=u.box(true);Dialog d=u.dialog("选择清晰度",box);
+        if(rows==null||rows.length()==0){toast(Ui.tr("平台暂未提供画质选项"));return;}
+        LinearLayout box=u.box(true);Dialog d=u.dialog(Ui.tr("选择清晰度"),box);
         for(int i=0;i<rows.length();i++){
             JSONArray row=rows.optJSONArray(i);if(row==null)continue;
             String name=row.optString(0);boolean locked=row.optBoolean(1);
-            TextView t=u.pill(name+(locked?" · 受限":""),name.equals(quality.optString(1)),()->{
+            TextView t=u.pill(Ui.tr(name)+(locked?Ui.tr(" · 受限"):""),name.equals(quality.optString(1)),()->{
                 web.js("window.cloudControls?.choose("+JSONObject.quote(name)+")",null);d.dismiss();
             });
             if(locked){t.setEnabled(false);t.setAlpha(.5f);}box.addView(t);
@@ -209,13 +209,13 @@ final class Player {
         web.js(web.script("chatSend")+"("+args+")",raw->{
             String result=Web.decode(raw);
             if(!"submitted".equals(result)){
-                toast(result.equals("draft-conflict")?"网页有其他草稿，请先核对":result.isEmpty()||result.equals("null")?"请先登录并确认发言权限":result);
+                toast(result.equals("draft-conflict")?Ui.tr("网页有其他草稿，请先核对"):result.isEmpty()||result.equals("null")?Ui.tr("请先登录并确认发言权限"):result);
                 send.setEnabled(true);return;
             }
             view.postDelayed(()->web.js("window.cloudChatSubmitted?.()",ack->{
                 send.setEnabled(true);
                 if("true".equals(ack)){if(editor.getText().toString().trim().equals(text))editor.setText("");}
-                else toast("未确认发送，请核对聊天记录");
+                else toast(Ui.tr("未确认发送，请核对聊天记录"));
             }),1300);
         });
     }

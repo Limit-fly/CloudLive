@@ -28,19 +28,19 @@ final class Gifts {
         p=player;u=p.u;
         dialog=new Dialog(p.app);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout body=u.box(true);body.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(8));body.setBackground(u.bg(WHITE,20));
-        tabs=u.box(false);body.addView(tabs,-1,u.dp(43));
+        tabs=u.box(false);u.spacing(tabs,8);tabs.setGravity(Gravity.CENTER);body.addView(tabs,-1,u.dp(36));
         balance=u.label("",14,INK);body.addView(balance,-1,u.dp(28));
         note=u.label("",13,MUTED);note.setSingleLine(false);body.addView(note,-1,u.dp(44));
         grid=new GridView(p.app);grid.setVerticalScrollBarEnabled(false);grid.setNumColumns(GridView.AUTO_FIT);
-        grid.setColumnWidth(u.dp(96));grid.setHorizontalSpacing(u.dp(5));grid.setVerticalSpacing(u.dp(5));
+        grid.setColumnWidth(u.dp(96));grid.setHorizontalSpacing(u.dp(9));grid.setVerticalSpacing(u.dp(10));
         body.addView(grid,fill());
         LinearLayout footer=u.box(false);
-        footer.addView(u.pill("刷新",false,()->load(bag)),share());
-        footer.addView(u.pill("返回直播",true,dialog::dismiss),share());body.addView(footer,-1,u.dp(44));
+        footer.addView(u.pill(Ui.tr("刷新"),false,()->load(bag)),share());
+        footer.addView(u.pill(Ui.tr("返回直播"),true,dialog::dismiss),share());body.addView(footer,-1,u.dp(44));
         dialog.setContentView(body);dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         dialog.setOnDismissListener(d->{
             generation++;if(quantity!=null)quantity.dismiss();
-            if(order!=null)order.end("关闭");
+            if(order!=null)order.end(Ui.tr("关闭"));
             p.web.js("window.cloudGifts?.stop()",null);images.shutdownNow();
         });
         dialog.show();
@@ -52,9 +52,9 @@ final class Gifts {
         if(order!=null||!dialog.isShowing())return;
         bag=inventory;int token=++generation;
         tabs.removeAllViews();
-        tabs.addView(u.pill("直播间礼物",!bag,()->load(false)),share());
-        tabs.addView(u.pill("我的背包",bag,()->load(true)),share());
-        balance.setText("余额读取中…");note.setText("正在读取"+p.room.site.name+"礼物…");
+        tabs.addView(u.pill(Ui.tr("直播间礼物"),!bag,()->load(false)),u.tabWidth(2,64));
+        tabs.addView(u.pill(Ui.tr("我的背包"),bag,()->load(true)),u.tabWidth(2,64));
+        balance.setText(Ui.tr("余额读取中…"));note.setText(Ui.tr("正在读取")+p.room.site.label()+Ui.tr("礼物…"));
         grid.setAdapter(null);grid.setTag(null);
         p.web.js("window.cloudReadBag="+bag+";"+p.web.script("douyu-douyuBag")+";"+p.web.script("gifts"),null);
         poll(token,0);
@@ -67,23 +67,23 @@ final class Gifts {
                 JSONObject r=new JSONObject(Web.decode(raw));
                 path=r.optString("path");
                 String b=r.optString("balance");
-                balance.setText(p.room.site.name+"  ·  "+(b.isEmpty()?"暂无可核实余额":b));
+                balance.setText(p.room.site.label()+"  ·  "+(b.isEmpty()?Ui.tr("暂无可核实余额"):b));
                 JSONArray rows=r.optJSONArray(bag?"bag":"store");
                 if(rows!=null&&rows.length()>0&&!rows.toString().equals(grid.getTag())){grid.setTag(rows.toString());display(rows);}
-                if(rows!=null&&rows.length()==0)note.setText(bag?"背包暂无礼物":"本房间暂无礼物");
+                if(rows!=null&&rows.length()==0)note.setText(bag?Ui.tr("背包暂无礼物"):Ui.tr("本房间暂无礼物"));
                 if(rows!=null||r.optBoolean("done"))
                     android.util.Log.i("CloudLive",p.room.site.key+" "+(bag?"bag":"store")+" loaded="+(rows!=null)+" available="+(rows!=null&&rows.length()>0)+" balance="+!b.isEmpty());
                 if(r.optBoolean("done")||r.optBoolean("bagError")){
-                    if(rows==null)note.setText("未获取到数据，请检查登录或刷新");
+                    if(rows==null)note.setText(Ui.tr("未获取到数据，请检查登录或刷新"));
                     return;
                 }
             }catch(JSONException ignored){}
             if(count<70)grid.postDelayed(()->poll(token,count+1),400);
-            else if(grid.getCount()==0)note.setText("读取超时，请刷新或核对登录");
+            else if(grid.getCount()==0)note.setText(Ui.tr("读取超时，请刷新或核对登录"));
         });
     }
     void display(JSONArray rows){
-        note.setText("点选礼物设置数量。如需充值请前往平台官网。");
+        note.setText(Ui.tr("点选礼物设置数量。如需充值请前往平台官网。"));
         grid.setOnItemClickListener((parent,v,i,id)->select(rows.optJSONArray(i)));
         grid.setAdapter(new BaseAdapter(){
             public int getCount(){return rows.length();}
@@ -125,19 +125,19 @@ final class Gifts {
         String name=item.optString(0),price=item.optString(1).trim()
             .replaceAll("(?<=\\d)\\s*(鱼翅|鱼丸|抖币|电池|银瓜子)$"," $1");
         if(!price.matches(bag?"× [0-9]+":"[0-9]+(?:\\.[0-9]+)? (鱼翅|鱼丸|抖币|电池|银瓜子)")){
-            note.setText("无法确认价格或库存，请刷新后再试");return;
+            note.setText(Ui.tr("无法确认价格或库存，请刷新后再试"));return;
         }
-        String target=p.room.site.name+" · "+(p.room.author.isEmpty()?"直播间":p.room.author)+" / "+path.replaceAll("[^0-9]","");
+        String target=p.room.site.label()+" · "+(p.room.author.isEmpty()?Ui.tr("直播间"):p.room.author)+" / "+path.replaceAll("[^0-9]","");
         LinearLayout box=u.box(true);quantity=u.dialog(name+"  ·  "+price,box);
         TextView recipient=u.label(target,14,INK);recipient.setSingleLine(false);box.addView(recipient);
-        EditText count=u.field("输入数量");count.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);count.setText("1");
+        EditText count=u.field(Ui.tr("输入数量"));count.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);count.setText("1");
         box.addView(count,-1,u.dp(46));
         TextView total=u.label("",14,RED);total.setSingleLine(false);box.addView(total,-1,u.dp(52));
         Runnable update=()->{
             int n=number(count);
-            if(n==0)total.setText("请输入 1 至 9999 的整数");
-            else if(bag)total.setText("从背包赠送 "+n+" 个，不补差价");
-            else total.setText("合计 "+new BigDecimal(price.split(" ")[0]).multiply(BigDecimal.valueOf(n)).toPlainString()+" "+price.split(" ")[1]+" · 确认后可能直接扣费");
+            if(n==0)total.setText(Ui.tr("请输入 1 至 9999 的整数"));
+            else if(bag)total.setText(Ui.tr("从背包赠送 ")+n+Ui.tr(" 个，不补差价"));
+            else total.setText(Ui.tr("合计 ")+new BigDecimal(price.split(" ")[0]).multiply(BigDecimal.valueOf(n)).toPlainString()+" "+price.split(" ")[1]+Ui.tr(" · 确认后可能直接扣费"));
         };
         count.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
@@ -145,18 +145,18 @@ final class Gifts {
             public void afterTextChanged(android.text.Editable e){}
         });
         update.run();
-        box.addView(u.pill("确认赠送",true,()->{
+        box.addView(u.pill(Ui.tr("确认赠送"),true,()->{
             int n=number(count);
             if(n==0||order!=null||!dialog.isShowing())return;
-            if(bag&&n>Double.parseDouble(price.substring(2))){total.setText("库存不足");return;}
-            if(path.isEmpty()||!path.equals(p.activePath())){total.setText("房间已变更，请刷新");return;}
+            if(bag&&n>Double.parseDouble(price.substring(2))){total.setText(Ui.tr("库存不足"));return;}
+            if(path.isEmpty()||!path.equals(p.activePath())){total.setText(Ui.tr("房间已变更，请刷新"));return;}
             quantity.dismiss();generation++;
             order=new GiftOrder(this,target+"\n"+name+" × "+n+"\n"+total.getText());
-            note.setText("正在核对平台订单，请勿重复操作");
+            note.setText(Ui.tr("正在核对平台订单，请勿重复操作"));
             order.begin(new JSONArray().put(p.room.site.host).put(path).put(bag?"bag":"store")
                 .put(item.optString(2)).put(name).put(item.optString(3)).put(price).put(n));
         }));
-        box.addView(u.pill("取消",false,quantity::dismiss));
+        box.addView(u.pill(Ui.tr("取消"),false,quantity::dismiss));
     }
     int number(EditText e){
         String n=e.getText().toString();return n.matches("[1-9][0-9]{0,3}")?Integer.parseInt(n):0;

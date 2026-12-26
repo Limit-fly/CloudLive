@@ -9,7 +9,7 @@ final class Room {
     final Site site;
     final String id,title,author,cover;
     Room(Site s,String number,String t,String a,String c){
-        site=s;id=number;title=t.isEmpty()?"直播间 "+id:t;author=a;cover=c.startsWith("//")?"https:"+c:c;
+        site=s;id=number;title=t.isEmpty()?Ui.tr("直播间 ")+id:t;author=a;cover=c.startsWith("//")?"https:"+c:c;
     }
     String url(){return site.home()+id;}
     static List<Room> list(Site site,JSONArray rows){

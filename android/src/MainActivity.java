@@ -24,14 +24,15 @@ public final class MainActivity extends Activity {
     Site site=Site.B;
     boolean multi,picking,full,stopped;
     String query="";
-    int group;
+    int group=-2;
+    final Map<Site,Integer> selected=new EnumMap<>(Site.class);
     final Map<Site,String> names=new EnumMap<>(Site.class);
     Updates updates;
     Directory directory;
     AccountPanel accountPanel;
 
     @Override public void onCreate(Bundle b){
-        super.onCreate(b);u=new Ui(this);prefs=getSharedPreferences("cloud",MODE_PRIVATE);
+        super.onCreate(b);prefs=getSharedPreferences("cloud",MODE_PRIVATE);u=new Ui(this);
         root=u.box(true);root.setBackgroundColor(BG);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,in)->{
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
@@ -52,7 +53,7 @@ public final class MainActivity extends Activity {
     void tab(Site s){
         multi=s==null;picking=false;full=false;
         if(s!=null)site=s;
-        group=0;query="";render();
+        group=selected.getOrDefault(site,-2);query="";render();
     }
     void choose(Room r){
         hideKeyboard();current.put(site,r);included.add(site);
@@ -61,7 +62,7 @@ public final class MainActivity extends Activity {
     }
     void select(Site s){
         site=s;current.remove(s);included.remove(s);picking=multi;multi=false;full=false;
-        group=0;query="";render();
+        group=selected.getOrDefault(site,-2);query="";render();
     }
     void toggleFull(){
         full=!full;
@@ -75,30 +76,27 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(full?View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         {
             LinearLayout tabs=u.box(false);tabs.setBackgroundColor(WHITE);
-            tabs.setPadding(u.dp(6),u.dp(5),u.dp(6),u.dp(5));
-            for(Site s:Site.values()){
-                TextView tab=u.pill(s.name,!multi&&site==s,()->tab(s));
-                u.logo(tab,s.icon);tab.setPadding(u.dp(3),0,u.dp(3),0);
-                tabs.addView(tab,share());
-            }
-            TextView all=u.pill("多屏同看",multi,()->tab(null));all.setPadding(0,0,0,0);tabs.addView(all,share());
-            root.addView(tabs,-1,u.dp(52));
+            boolean compact=getResources().getDisplayMetrics().widthPixels<u.dp(540);
+            tabs.setGravity(Gravity.CENTER);tabs.setPadding(u.dp(8),u.dp(4),u.dp(8),u.dp(4));u.spacing(tabs,compact?4:10);
+            for(Site s:Site.values())u.platformTab(tabs,s,!multi&&site==s,compact,()->tab(s));
+            u.platformTab(tabs,null,multi,compact,()->tab(null));
+            root.addView(tabs,-1,u.dp(compact?56:44));
         }
         if(!multi&&!current.containsKey(site)){browse();return;}
         if(multi){
-            LinearLayout bar=u.box(false);
+            LinearLayout bar=u.box(false);bar.setGravity(Gravity.CENTER);u.spacing(bar,8);
             for(Site s:Site.values()){
                 boolean active=included.contains(s);
-                bar.addView(u.pill((current.containsKey(s)?(active?"✓ ":"○ "):"＋ ")+s.name,active,()->{
+                bar.addView(u.pill((current.containsKey(s)?(active?"✓ ":"○ "):"＋ ")+s.label(),active,()->{
                     if(!current.containsKey(s)){select(s);return;}
                     if(!included.remove(s))included.add(s);render();
-                }),share());
+                }),u.tabWidth(3,16));
             }
-            root.addView(bar,-1,u.dp(44));
+            root.addView(bar,-1,u.dp(36));
         }
         if(full)for(int i=0;i<root.getChildCount();i++)root.getChildAt(i).setVisibility(View.GONE);
         if(multi&&included.isEmpty()){
-            TextView empty=u.label("点上方平台选择直播间\n支持同时观看 1 至 3 路",16,MUTED);
+            TextView empty=u.label(Ui.tr("点上方平台选择直播间\n支持同时观看 1 至 3 路"),16,MUTED);
             empty.setSingleLine(false);empty.setGravity(Gravity.CENTER);root.addView(empty,fill());return;
         }
         LinearLayout stage=u.box(!wide());root.addView(stage,fill());
@@ -126,47 +124,49 @@ public final class MainActivity extends Activity {
         hideKeyboard();
         if(!names.containsKey(site)){accountPanel=new AccountPanel(this);return;}
         LinearLayout box=u.box(true);
-        Dialog d=u.dialog(site.name+" · 已登录",box);
+        Dialog d=u.dialog(site.label()+Ui.tr(" · 已登录"),box);
         TextView nick=u.label(names.get(site),17,INK);nick.setSingleLine(false);
         box.addView(nick);
-        box.addView(u.pill("刷新登录状态",true,()->{
+        box.addView(u.pill(Ui.tr("刷新登录状态"),true,()->{
             d.dismiss();refreshAccount();
         }));
-        box.addView(u.pill("关闭",false,d::dismiss));
+        box.addView(u.pill(Ui.tr("关闭"),false,d::dismiss));
     }
     void browse(){
-        LinearLayout row=u.box(false);row.setBackgroundColor(WHITE);row.setPadding(u.dp(10),0,u.dp(4),0);
-        EditText input=u.field(picking?"选择多屏房间":"主播、直播间或房间号");
+        if(query.isEmpty())selected.put(site,group);
+        LinearLayout row=u.box(false);row.setBackgroundColor(WHITE);row.setPadding(u.dp(12),u.dp(4),u.dp(8),u.dp(4));u.spacing(row,6);
+        EditText input=u.field(picking?Ui.tr("选择多屏房间"):Ui.tr("主播、直播间或房间号"));
         input.setText(query);input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         Runnable find=()->{
             hideKeyboard();query=input.getText().toString().trim();group=0;
             if(query.matches("[0-9]{1,20}"))choose(new Room(site,query,"","",""));else render();
         };
         input.setOnEditorActionListener((v,id,e)->{find.run();return true;});
-        int width=Math.min(u.dp(310),getResources().getDisplayMetrics().widthPixels-u.dp(180));
-        if(width<u.dp(200))input.setHint("主播或房间号");
-        row.addView(input,Math.max(u.dp(124),width),-1);
-        row.addView(u.pill("搜索",true,find));
+        int width=Math.min(u.dp(208),getResources().getDisplayMetrics().widthPixels-u.dp(214));
+        if(width<u.dp(200))input.setHint(Ui.tr("主播或房间号"));
+        row.addView(input,Math.max(u.dp(92),width),-1);
+        row.addView(u.pill(Ui.tr("搜索"),true,find));
         row.addView(new View(this),share());
-        TextView account=u.pill(names.getOrDefault(site,"登录"),false,this::account);
+        TextView account=u.pill(names.getOrDefault(site,Ui.tr("登录")),false,this::account);
         account.setMaxWidth(u.dp(94));row.addView(account);
-        root.addView(row,-1,u.dp(44));
-        LinearLayout groups=u.box(false);groups.setPadding(u.dp(8),u.dp(5),u.dp(8),u.dp(5));
-        groups.addView(u.pill("关注",group==-2,()->{query="";group=-2;render();}));
-        groups.addView(u.pill("更新",false,()->updates.check(true)));
-        groups.addView(u.pill(group==-1?"清空历史":"历史",group==-1,()->{
+        root.addView(row,-1,u.dp(42));
+        LinearLayout groups=u.box(false);groups.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(4));
+        groups.addView(u.pill(Ui.tr("关注"),group==-2,()->{query="";group=-2;render();}));
+        groups.addView(u.pill(Ui.tr("设置"),false,()->new Preferences(this)));
+        groups.addView(u.pill(Ui.tr("更新"),false,()->updates.check(true)));
+        groups.addView(u.pill(group==-1?Ui.tr("清空历史"):Ui.tr("历史"),group==-1,()->{
             if(group!=-1){query="";group=-1;render();return;}
-            LinearLayout body=u.box(true);Dialog d=u.dialog("清空"+site.name+"观看记录？",body);
-            body.addView(u.pill("确认清空",true,()->{prefs.edit().remove("recent"+site.key).apply();d.dismiss();render();}));
-            body.addView(u.pill("取消",false,d::dismiss));
+            LinearLayout body=u.box(true);Dialog d=u.dialog(Ui.tr("清空")+site.label()+Ui.tr("观看记录？"),body);
+            body.addView(u.pill(Ui.tr("确认清空"),true,()->{prefs.edit().remove("recent"+site.key).apply();d.dismiss();render();}));
+            body.addView(u.pill(Ui.tr("取消"),false,d::dismiss));
         }));
         for(int i=0;i<site.groups.length;i++){
             final int index=i;
-            groups.addView(u.pill(site.groups[i].split(":")[0],group==i&&query.isEmpty(),()->{
+            groups.addView(u.pill(Ui.tr(site.groups[i].split(":")[0]),group==i&&query.isEmpty(),()->{
                 query="";group=index;catalogs.remove(site.directory(group,query));render();
             }));
         }
-        root.addView(u.rail(groups),-1,u.dp(50));
+        root.addView(u.rail(groups),-1,u.dp(46));
         FrameLayout pane=new FrameLayout(this);root.addView(pane,fill());
         directory=new Directory(this,pane,site);directory.load(group,query);directory.identify(account);
     }
@@ -175,7 +175,7 @@ public final class MainActivity extends Activity {
         else if(multi)tab(site);
         else if(current.containsKey(site))select(site);
         else if(picking)tab(null);
-        else if(!query.isEmpty()||group!=0){query="";group=0;render();}
+        else if(!query.isEmpty()||group!=-2){query="";group=-2;render();}
         else super.onBackPressed();
     }
     @Override public void onConfigurationChanged(Configuration config){
@@ -186,6 +186,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onResume(){super.onResume();if(updates!=null)updates.resume();}
     @Override public void onStart(){
+        Ui.load(this);
         super.onStart();if(stopped){stopped=false;render();}
     }
     @Override public void onDestroy(){reset();super.onDestroy();}
