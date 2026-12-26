@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "core/OperationLog.h"
 #include "PlaybackBar.h"
 #include "ui/PlayerCombo.h"
@@ -17,7 +18,7 @@ PlaybackBar::PlaybackBar(QHBoxLayout *bar,bool testing):QObject(bar),test(testin
     }
     slider=new VolumeSlider;
     slider->setObjectName("volume");
-    slider->setAccessibleName("音量");
+    slider->setAccessibleName(uiText("音量"));
     slider->setRange(0,100);
     slider->setFixedWidth(78);
     auto volumeGroup=new QWidget;
@@ -31,15 +32,15 @@ PlaybackBar::PlaybackBar(QHBoxLayout *bar,bool testing):QObject(bar),test(testin
     percent=new QLabel;
     percent->setFixedWidth(38);
     volumeRow->addWidget(percent);
-    comments=new QPushButton("弹幕");
+    comments=new QPushButton(uiText("弹幕"));
     comments->setFixedHeight(34);
     comments->setCheckable(true);
     comments->setObjectName("filter");
-    comments->setToolTip("显示画面上的滚动弹幕");
+    comments->setToolTip(uiText("显示画面上的滚动弹幕"));
     bar->addWidget(comments);
     quality=new PlayerCombo;
     quality->setObjectName("quality");
-    quality->setAccessibleName("直播清晰度");
+    quality->setAccessibleName(uiText("直播清晰度"));
     quality->setFixedWidth(136);
     quality->view()->setMinimumWidth(225);
     bar->addWidget(quality);
@@ -50,8 +51,8 @@ PlaybackBar::PlaybackBar(QHBoxLayout *bar,bool testing):QObject(bar),test(testin
         ++revision;
         auto json=QJsonDocument(QJsonArray{quality->itemData(n).toString()}).toJson(QJsonDocument::Compact);
         OperationLog::write("quality.request",index);
-        quality->setItemText(n,"切换中…");
-        quality->setToolTip("正在等待平台和视频画面更新");
+        quality->setItemText(n,uiText("切换中…"));
+        quality->setToolTip(uiText("正在等待平台和视频画面更新"));
         current->web->runJavaScript("window.cloudControls?.choose("+QString::fromUtf8(json)+"[0])");
     });
     auto timer=new QTimer(this);
@@ -68,7 +69,7 @@ void PlaybackBar::linkLevel(int i,Room *room,QSlider *control){
     control->setValue(levels[i]);
     room->configure(levels[i],danmaku[i]);
     connect(control,&QSlider::valueChanged,this,[this,i,room,control](int value){
-        control->setToolTip(QString("音量 %1%").arg(value));
+        control->setToolTip(QString(uiText("音量 %1%")).arg(value));
         if(levels[i]==value)return;
         levels[i]=value;
         if(index==i)slider->setValue(value);
@@ -97,7 +98,7 @@ void PlaybackBar::bind(Room *room,int platform){
     ++revision;
     current=room;
     index=platform;
-    quality->clear();quality->addItem("清晰度 · 读取中");quality->setEnabled(false);
+    quality->clear();quality->addItem(uiText("清晰度 · 读取中"));quality->setEnabled(false);
     if(!room)return;
     QSignalBlocker block(slider);
     slider->setValue(levels[index]);
@@ -120,7 +121,7 @@ void PlaybackBar::updateMenu(){
             if(values.size()!=2)continue;
             auto title=values[0].toString();
             bool locked=values[1].toBool();
-            quality->addItem(title+(locked?" · 需登录":""),title);
+            quality->addItem(uiText(title)+(locked?uiText(" · 需登录"):""),title);
             if(locked)static_cast<QStandardItemModel*>(quality->model())->item(quality->count()-1)->setEnabled(false);
             if(title==selected)match=quality->count()-1;
         }
@@ -129,19 +130,19 @@ void PlaybackBar::updateMenu(){
         const auto info=state.value(3).toList();
         const auto failed=info.value(2).toString();
         QString status;
-        if(!wanted.isEmpty())status="切换中 · "+wanted;
-        else if(!failed.isEmpty())status="未确认 · "+failed;
-        else if(match<0)status=selected.isEmpty()?(rows.empty()?"暂无清晰度选项":"选择清晰度"):selected;
+        if(!wanted.isEmpty())status=uiText("切换中 · ")+wanted;
+        else if(!failed.isEmpty())status=uiText("未确认 · ")+failed;
+        else if(match<0)status=selected.isEmpty()?(rows.empty()?uiText("暂无清晰度选项"):uiText("选择清晰度")):selected;
         if(!status.isEmpty()){
             quality->insertItem(0,status);
             static_cast<QStandardItemModel*>(quality->model())->item(0)->setEnabled(false);
             match=0;
         }
         quality->setCurrentIndex(match);
-        auto tip=QString("平台档位  %1").arg(selected.isEmpty()?"读取中":selected);
-        if(info.value(0).toInt()>0)tip+=QString("\n视频分辨率  %1 × %2").arg(info[0].toInt()).arg(info[1].toInt());
-        if(!wanted.isEmpty())tip+="\n正在切换  "+wanted;
-        if(!failed.isEmpty())tip+="\n未能确认  "+failed+"，请重新选择或点击「重试」刷新直播间";
+        auto tip=QString(uiText("平台档位  %1")).arg(selected.isEmpty()?uiText("读取中"):selected);
+        if(info.value(0).toInt()>0)tip+=QString(uiText("\n视频分辨率  %1 × %2")).arg(info[0].toInt()).arg(info[1].toInt());
+        if(!wanted.isEmpty())tip+=uiText("\n正在切换  ")+wanted;
+        if(!failed.isEmpty())tip+=uiText("\n未能确认  ")+failed+uiText("，请重新选择或点击「重试」刷新直播间");
         quality->setToolTip(tip);
     });
 }

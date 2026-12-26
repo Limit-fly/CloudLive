@@ -1,3 +1,5 @@
+#include "ui/Theme.h"
+#include "ui/Language.h"
 #include "RoomChat.h"
 #include "ui/PopupShape.h"
 #include <QApplication>
@@ -30,7 +32,7 @@ public:
         if(hot){
             p->setRenderHint(QPainter::Antialiasing);
             p->setPen(Qt::NoPen);
-            p->setBrush(floating?QColor(225,35,66,190):QColor("#ffedf0"));
+            p->setBrush(floating?QColor(225,35,66,190):Theme::color(QColor("#ffedf0")));
             p->drawRoundedRect(icon,8,8);
         }
         qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p,icon);
@@ -72,7 +74,7 @@ class EmojiPicker final:public QDialog {
             item->setTextAlignment(Qt::AlignCenter);
             item->setSizeHint(QSize(54,56));
         }
-        hint->setText(QString("免费表情   ·   %1 个     点击插入草稿").arg(grid->count()));
+        hint->setText(QString(uiText("免费表情   ·   %1 个     点击插入草稿")).arg(grid->count()));
         grid->scrollToTop();
         QTimer::singleShot(0,this,[this]{icons();});
     }
@@ -112,7 +114,7 @@ class EmojiPicker final:public QDialog {
         ++tries;
         groups=room->property("freeEmojiList").toList();
         if(!groups.isEmpty())populate();
-        else if(tries>=50)hint->setText("未获取到免费表情，请稍后重新打开");
+        else if(tries>=50)hint->setText(uiText("未获取到免费表情，请稍后重新打开"));
     }
     void request(){
         if(!groups.isEmpty()&&!EmojiCache::due(site))return;
@@ -176,7 +178,7 @@ public:
         auto col=new QVBoxLayout(this);
         col->setContentsMargins(13,9,13,10);
         auto row=new QHBoxLayout;col->addLayout(row);
-        hint->setText("正在读取免费表情…");
+        hint->setText(uiText("正在读取免费表情…"));
         row->addWidget(hint,1);
         auto closeButton=new QPushButton("×");closeButton->setFixedSize(26,26);
         row->addWidget(closeButton);

@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "FullscreenControls.h"
 #include "PlaybackBar.h"
 #include "ui/PlayerCombo.h"
@@ -21,8 +22,8 @@ FullscreenControls::FullscreenControls(Stage *s,QHBoxLayout *home,QWidget *group
     row->setSpacing(8);
     channels=new PlayerCombo;
     channels->setObjectName("controlChannel");
-    channels->setAccessibleName("选择要调节的直播间");
-    channels->setToolTip("仅切换控制对象，不移动直播画面");
+    channels->setAccessibleName(uiText("选择要调节的直播间"));
+    channels->setToolTip(uiText("仅切换控制对象，不移动直播画面"));
     channels->setFixedWidth(116);
     row->addWidget(channels);
     channelMute=new QPushButton;
@@ -49,14 +50,14 @@ int FullscreenControls::platform() const{
 void FullscreenControls::syncChannel(){
     const bool off=stage->bars[platform()]->mute->isChecked();
     channelMute->setChecked(off);
-    channelMute->setText(off?"恢复本路":"本路静音");
+    channelMute->setText(off?uiText("恢复本路"):uiText("本路静音"));
     channelMute->setEnabled(!mute->isChecked());
-    channelMute->setToolTip(mute->isChecked()?"请先恢复全部声音":"仅调节当前选中的直播间");
+    channelMute->setToolTip(mute->isChecked()?uiText("请先恢复全部声音"):uiText("仅调节当前选中的直播间"));
 }
 void FullscreenControls::enter(){
     QSignalBlocker block(channels);
     channels->clear();
-    for(int i:stage->order)channels->addItem(sites[i].name,i);
+    for(int i:stage->order)channels->addItem(uiText(sites[i].name),i);
     channels->setVisible(stage->order.size()>1);
     channelMute->setVisible(stage->multi);
     syncChannel();

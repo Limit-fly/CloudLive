@@ -1,4 +1,6 @@
+#include "ui/Language.h"
 #include "Tray.h"
+#include "Preferences.h"
 #include "ui/PopupShape.h"
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -33,13 +35,14 @@ class Tray final:public QObject {
         settings.sync();
     }
     void addSettings(QMenu *parent){
-        auto choices=parent->addMenu("关闭窗口时");
-        const QStringList labels={"每次询问","最小化到托盘","退出程序"};
+        auto choices=parent->addMenu(uiText("关闭窗口时"));
+        const QStringList labels={uiText("每次询问"),uiText("最小化到托盘"),uiText("退出程序")};
         for(int i=0;i<labels.size();++i){
             auto action=choices->addAction(labels[i]);
             connect(action,&QAction::triggered,this,[this,i]{save(i);});
         }
-        connect(choices,&QMenu::aboutToShow,this,[this,choices,labels]{
+        connect(choices,&QMenu::aboutToShow,this,[this,choices]{
+            const QStringList labels={uiText("每次询问"),uiText("最小化到托盘"),uiText("退出程序")};
             int saved=settings.value(preference,Ask).toInt();
             for(int i=0;i<labels.size();++i)
                 choices->actions()[i]->setText((saved==i?"✓  ":"    ")+labels[i]);
@@ -48,15 +51,15 @@ class Tray final:public QObject {
     int prompt(){
         QDialog box(&window,Qt::Dialog|Qt::FramelessWindowHint);
         box.setObjectName("updateBox");
-        box.setWindowTitle("云上直播 · 关闭窗口");
+        box.setWindowTitle(uiText("云上直播 · 关闭窗口"));
         auto layout=new QVBoxLayout(&box);
         layout->setContentsMargins(24,22,24,22);
         layout->setSpacing(14);
-        auto title=new QLabel("关闭云上直播", &box);
+        auto title=new QLabel(uiText("关闭云上直播"), &box);
         title->setObjectName("updateTitle");
         layout->addWidget(title);
-        layout->addWidget(new QLabel("最小化到托盘后，直播仍会播放并使用流量。", &box));
-        auto remember=new QCheckBox("记住我的选择",&box);
+        layout->addWidget(new QLabel(uiText("最小化到托盘后，直播仍会播放并使用流量。"), &box));
+        auto remember=new QCheckBox(uiText("记住我的选择"),&box);
         remember->setObjectName("rememberClose");
         layout->addWidget(remember);
         auto buttons=new QHBoxLayout;
@@ -70,9 +73,9 @@ class Tray final:public QObject {
             buttons->addWidget(button);
             connect(button,&QPushButton::clicked,&box,[&box,result]{box.done(result);});
         };
-        add("取消",Ask,72);
-        add("退出程序",Exit,98);
-        add("最小化到托盘",ToTray,126);
+        add(uiText("取消"),Ask,72);
+        add(uiText("退出程序"),Exit,98);
+        add(uiText("最小化到托盘"),ToTray,Language::english()?156:126);
         box.adjustSize();
         box.setFixedSize(box.size());
         box.setMask(popupRegion(box.rect(),18));
@@ -96,14 +99,15 @@ class Tray final:public QObject {
         return true;
     }
 public:
-    Tray(QWidget &w,QSettings &s,QMenu *account):QObject(&w),window(w),settings(s),icon(this){
-        menu.addAction("显示主窗口",this,[this]{restore();});
+    Tray(QWidget &w,QSettings &s,QMenu *account,std::function<void()> changed):QObject(&w),window(w),settings(s),icon(this){
+        menu.addAction(uiText("显示主窗口"),this,[this]{restore();});
         addSettings(&menu);
+        addPreferences(&menu,window,settings,changed);
         addSettings(account);
         menu.addSeparator();
-        menu.addAction("退出程序",qApp,&QCoreApplication::quit);
+        menu.addAction(uiText("退出程序"),qApp,&QCoreApplication::quit);
         icon.setIcon(window.windowIcon());
-        icon.setToolTip("云上直播 · CloudLive");
+        icon.setToolTip("CloudLive");
         icon.setContextMenu(&menu);
         connect(&icon,&QSystemTrayIcon::activated,this,[this](QSystemTrayIcon::ActivationReason reason){
             if(reason==QSystemTrayIcon::Trigger||reason==QSystemTrayIcon::DoubleClick)restore();
@@ -114,6 +118,7 @@ public:
     ~Tray()override{icon.hide();icon.setContextMenu(nullptr);}
 };
 }
-void attachTray(QWidget &window,QSettings &settings,QMenu *account){
-    if(QSystemTrayIcon::isSystemTrayAvailable())new Tray(window,settings,account);
+void attachTray(QWidget &window,QSettings &settings,QMenu *account,std::function<void()> changed){
+    if(QSystemTrayIcon::isSystemTrayAvailable())new Tray(window,settings,account,changed);
+    addPreferences(account,window,settings,changed);
 }

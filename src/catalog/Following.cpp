@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "platforms/Platform.h"
 #include "browser/Browser.h"
 #include "browser/Scripts.h"
@@ -9,7 +10,7 @@
 
 void Catalog::following(){
     showPage();
-    state->setText("正在同步关注列表…");
+    state->setText(uiText("正在同步关注列表…"));
     reader->setUrl(sites[site].followingUrl);
     timer.start(500);
 }
@@ -17,12 +18,12 @@ void Catalog::following(){
 void Catalog::inspectFollowing(){
     if(site==2&&ticks==26){
         ++epoch;
-        state->setText("抖音关注加载较慢，正在重新连接…");
+        state->setText(uiText("抖音关注加载较慢，正在重新连接…"));
         reader->reload();
     }
     if(++ticks>65){
         cancel();
-        state->setText("关注列表加载超时，请检查登录状态后刷新");
+        state->setText(uiText("关注列表加载超时，请检查登录状态后刷新"));
         return;
     }
     const auto host=sites[site].followingUrl.host();
@@ -35,7 +36,7 @@ void Catalog::inspectFollowing(){
         if(site==2&&data.contains("error")&&ticks<=26)return;
         cancel();
         if(data.contains("error")){
-            state->setText(data["error"].toString()=="guest"?"请登录后查看关注列表":"关注同步失败，请稍后刷新");
+            state->setText(data["error"].toString()=="guest"?uiText("请登录后查看关注列表"):uiText("关注同步失败，请稍后刷新"));
             return;
         }
         partial=data["partial"].toBool();
@@ -54,8 +55,8 @@ void Catalog::inspectFollowing(){
                 live?author:QString(),o["cover"].toString(),live,true});
         }
         loadedFollows=true;
-        liveGroup->setText(QString("正在直播  %1").arg(online.size()));
-        offlineGroup->setText(QString("暂未开播  %1").arg(offline.size()));
+        liveGroup->setText(QString(uiText("正在直播  %1")).arg(online.size()));
+        offlineGroup->setText(QString(uiText("暂未开播  %1")).arg(offline.size()));
         groups->show();
         displayGroup(!online.isEmpty()||offline.isEmpty());
     });

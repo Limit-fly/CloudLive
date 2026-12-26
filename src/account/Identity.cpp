@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "platforms/Platform.h"
 #include "browser/Browser.h"
 #include "browser/Scripts.h"
@@ -29,17 +30,17 @@ Identity::Identity(QWidget *parent,QPushButton *btn):QObject(parent),button(btn)
 }
 bool Identity::matches(int i)const{
     if(!signedIn(i))return false;
-    auto expected=sites[i].name+" · "+names[i];
+    auto expected=uiText(sites[i].name)+" · "+names[i];
     return button->text()==button->fontMetrics().elidedText(expected,Qt::ElideRight,172).replace("&","&&");
 }
 void Identity::paint(){
     auto label=names[site];
-    if(label.isEmpty())label=pending?"核对中…":confirmed[site]?"登录":"账号状态未知";
-    else if(pending)label="刷新中 · "+label;
-    else if(!confirmed[site]&&!pending)label="待核实 · "+label;
-    auto text=sites[site].name+" · "+label;
+    if(label.isEmpty())label=pending?uiText("核对中…"):confirmed[site]?uiText("登录"):uiText("账号状态未知");
+    else if(pending)label=uiText("刷新中 · ")+label;
+    else if(!confirmed[site]&&!pending)label=uiText("待核实 · ")+label;
+    auto text=uiText(sites[site].name)+" · "+label;
     button->setText(button->fontMetrics().elidedText(text,Qt::ElideRight,172).replace("&","&&"));
-    button->setToolTip((text+(hasName(site)?"  ·  点击管理账号":"  ·  点击登录，右侧菜单可刷新或退出")).toHtmlEscaped());
+    button->setToolTip((text+(hasName(site)?uiText("  ·  点击管理账号"):uiText("  ·  点击登录，右侧菜单可刷新或退出"))).toHtmlEscaped());
 }
 void Identity::finish(QString value){
     if(QCoreApplication::arguments().value(1)=="--test"){

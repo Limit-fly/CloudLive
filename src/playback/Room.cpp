@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "browser/Scripts.h"
 #include "core/OperationLog.h"
 #include "Room.h"
@@ -34,7 +35,7 @@ void Room::createSurface(){
     connect(web,&QWebView::loadingChanged,this,[this](const QWebViewLoadingInfo &info){
         using S=QWebViewLoadingInfo::LoadStatus;
         if(!active||info.url().host()!=site.host)return;
-        if(info.status()==S::Failed)hint->setText(site.name+" · 加载失败，请点击「重试」刷新直播间");
+        if(info.status()==S::Failed)hint->setText(uiText(site.name)+uiText(" · 加载失败，请点击「重试」刷新直播间"));
         if(info.status()==S::Succeeded&&!ready)prepare();
     });
 }
@@ -106,7 +107,7 @@ void Room::start(Channel c){
     progress.start();
     ++generation;
     hint->begin(c.cover,c.title);
-    hint->setText(site.name+"   ·   正在连接直播…");
+    hint->setText(uiText(site.name)+uiText("   ·   正在连接直播…"));
     reveal(false);
     // Use the Bilibili room view directly, including for event landing pages.
     web->setUrl(site.host=="live.bilibili.com"
@@ -227,7 +228,7 @@ void Room::poll(){
             OperationLog::write(decodeError?"room.decode_retry":noPicture?"room.video_retry":"room.reconnect",platformIndex(site.host),elapsed,next);
             retry();
             restarts=next;
-            hint->setText(site.name+(decodeError?QString("   ·   解码失败，正在重试"):QString("   ·   正在重新连接  %1 / 2").arg(next)));
+            hint->setText(uiText(site.name)+(decodeError?QString(uiText("   ·   解码失败，正在重试")):QString(uiText("   ·   正在重新连接  %1 / 2")).arg(next)));
         }else{
             ++generation;
             timer.stop();
@@ -237,7 +238,7 @@ void Room::poll(){
             reveal(false);
             web->stop();
             web->setUrl(QUrl("about:blank"));
-            hint->setText(site.name+(decodeError?" · 音视频解码失败，请点击「重试」刷新直播间":" · 直播已中断或结束，请点击「重试」刷新直播间"));
+            hint->setText(uiText(site.name)+(decodeError?uiText(" · 音视频解码失败，请点击「重试」刷新直播间"):uiText(" · 直播已中断或结束，请点击「重试」刷新直播间")));
         }
         return;
     }
@@ -311,7 +312,7 @@ void Room::poll(){
             if(playing&&missing.elapsed()<1500)return;
         }
         if(ok!=playing){
-            if(!ok)hint->setText(site.name+"   ·   正在缓冲…");
+            if(!ok)hint->setText(uiText(site.name)+uiText("   ·   正在缓冲…"));
             playing=ok;reveal(ok);
             web->setMediaMuted(!ok||!sound);
         }

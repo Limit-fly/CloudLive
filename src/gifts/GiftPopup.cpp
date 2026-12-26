@@ -1,3 +1,5 @@
+#include "ui/Theme.h"
+#include "ui/Language.h"
 #include "browser/Scripts.h"
 #include "core/OperationLog.h"
 #include <memory>
@@ -21,7 +23,7 @@ void Gifts::createBill(){
     bill->setObjectName("giftBill");
     bill->setAttribute(Qt::WA_StyledBackground);
     bill->setFixedHeight(list->height());
-    bill->setStyleSheet(
+    bill->setStyleSheet(Theme::style(
         "#giftBill{background:#fff5f6;border:1px solid #ffd8de;border-radius:12px;}"
         "#giftBill QLabel{color:#34343e;font-size:13px;}"
         "#giftBill #billTitle{color:#bd2641;font-size:16px;font-weight:bold;}"
@@ -29,7 +31,7 @@ void Gifts::createBill(){
         "border-radius:16px;padding:0 16px;font-size:13px;}"
         "#giftBill QPushButton:hover{background:#ffe4e9;}"
         "#giftBill #confirmGift{background:#e6324e;color:white;border:0;}"
-        "#giftBill #confirmGift:hover{background:#c8213d;}");
+        "#giftBill #confirmGift:hover{background:#c8213d;}"));
     auto row=new QHBoxLayout(bill);
     row->setContentsMargins(18,8,18,8);
     row->setSpacing(10);
@@ -43,8 +45,8 @@ void Gifts::createBill(){
         label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
         details->addWidget(label);
     }
-    cancelGift=new QPushButton("取消");
-    confirmGift=new QPushButton("确认赠送");
+    cancelGift=new QPushButton(uiText("取消"));
+    confirmGift=new QPushButton(uiText("确认赠送"));
     confirmGift->setObjectName("confirmGift");
     for(auto button:{cancelGift,confirmGift}){
         button->setFixedHeight(34);
@@ -68,12 +70,12 @@ void Gifts::openGift(Room *target,int platform){
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     auto &popup=*dialog;
     popup.setObjectName("giftQuantity");
-    popup.setStyleSheet(
+    popup.setStyleSheet(Theme::style(
         "#giftQuantity{background:#fff;} #giftQuantity QPushButton,#giftQuantity QLineEdit{"
         "border:0;background:#f3f4f7;border-radius:12px;padding:0;color:#333441;font-size:15px;}"
         "#giftQuantity QPushButton:hover{background:#ffe5ea;color:#e53249;}"
         "#giftQuantity QPushButton#give{background:#ec364e;color:white;font-size:13px;}"
-        "#giftQuantity QPushButton#give:hover{background:#d02542;}");
+        "#giftQuantity QPushButton#give:hover{background:#d02542;}"));
     auto &row=*new QHBoxLayout(dialog);
     row.setContentsMargins(8,8,8,8);
     row.setSpacing(5);
@@ -86,13 +88,13 @@ void Gifts::openGift(Room *target,int platform){
     };
     auto minus=button("−",30);
     auto edit=new QLineEdit("1",&popup);
-    edit->setAccessibleName("赠送数量");
+    edit->setAccessibleName(uiText("赠送数量"));
     edit->setValidator(new QIntValidator(1,9999,edit));
     edit->setAlignment(Qt::AlignCenter);
     edit->setFixedSize(54,30);
     row.addWidget(edit);
     auto plus=button("+",30);
-    auto give=button("赠送",57);
+    auto give=button(uiText("赠送"),57);
     give->setObjectName("give");
     connect(minus,&QPushButton::clicked,edit,[edit]{edit->setText(QString::number(qMax(1,edit->text().toInt()-1)));});
     connect(plus,&QPushButton::clicked,edit,[edit]{edit->setText(QString::number(qMin(9999,edit->text().toInt()+1)));});
@@ -119,15 +121,15 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
     const bool stock=bag->isChecked();
     const auto price=index.data(Qt::UserRole).toString();
     if(qApp->property("previewGifts").toBool()){
-        message->setText(QString("测试预览 × %1").arg(count));return;
+        message->setText(QString(uiText("测试预览 × %1")).arg(count));return;
     }
     if(stock){
-        if(price.section(' ',-1).toInt()<count){message->setText("库存不足或数量未知，请刷新背包");return;}
+        if(price.section(' ',-1).toInt()<count){message->setText(uiText("库存不足或数量未知，请刷新背包"));return;}
     }else{
         const auto unit=price.section(' ',-1);
         const auto cost=amount(price,unit),wallet=amount(data.value("balance").toString(),unit);
-        if(cost<0||wallet<0){message->setText("无法核实价格或余额，请刷新");return;}
-        if(cost*count>wallet+1e-7){message->setText("余额不足，请前往官网充值");return;}
+        if(cost<0||wallet<0){message->setText(uiText("无法核实价格或余额，请刷新"));return;}
+        if(cost*count>wallet+1e-7){message->setText(uiText("余额不足，请前往官网充值"));return;}
     }
     const auto url=room->web->url();
     if(url.host()!=sites[site].host||url.scheme()!="https")return;
@@ -145,7 +147,7 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
     }
     OperationLog::write(stock?"bag.order":"store.order",site,-1,count);
     setSending(true);
-    message->setText(QString("正在核对 %1 × %2").arg(index.data().toString()).arg(count));
+    message->setText(QString(uiText("正在核对 %1 × %2")).arg(index.data().toString()).arg(count));
     auto poller=new QTimer(this);
     poller->setInterval(fishBag?55:210);
     QPointer<QTimer> guard(poller);
@@ -155,15 +157,15 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
     auto state=std::make_shared<State>();
     const auto unit=price.section(' ',-1);
     const auto total=QString::number(qRound64(amount(price,unit)*100)*count/100.0,'f',2);
-    const auto heading=QString("斗鱼消费确认    %1 %2").arg(total,unit);
-    const auto description=QString("房间 %1    ·    %2 × %3    ·    未成年人禁止打赏")
+    const auto heading=QString(uiText("斗鱼消费确认    %1 %2")).arg(total,unit);
+    const auto description=QString(uiText("房间 %1    ·    %2 × %3    ·    未成年人禁止打赏"))
             .arg(room->current.id,index.data().toString()).arg(count);
     auto decide=[this,guard,state,token=serial](bool accept){
         if(!guard||!guard->isActive()||token!=serial||!state->confirming||state->decided||!bill->isVisible())return;
         state->decided=true;
         state->accept=accept;
         bill->setEnabled(false);
-        message->setText(accept?"正在核对并确认…":"正在取消…");
+        message->setText(accept?uiText("正在核对并确认…"):uiText("正在取消…"));
     };
     connect(cancelGift,&QPushButton::clicked,poller,[decide]{decide(false);});
     connect(confirmGift,&QPushButton::clicked,poller,[decide]{decide(true);});
@@ -178,7 +180,7 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
             room->web->runJavaScript("window.cloudOrder?.cancel()");
             OperationLog::write(state->submitted?"gift.unverified":"gift.cancelled",site,elapsedOrder.elapsed(),count);
             if(fishBag&&state->submitted){data.remove("bag");display();}
-            message->setText(state->confirming&&!state->accept?"已取消待确认赠送":state->submitted?"已尝试提交，请核对库存，勿重复赠送":"未赠送，请检查房间和礼物状态");
+            message->setText(state->confirming&&!state->accept?uiText("已取消待确认赠送"):state->submitted?uiText("已尝试提交，请核对库存，勿重复赠送"):uiText("未赠送，请检查房间和礼物状态"));
             setSending(false);
             guard->stop();guard->deleteLater();return;
         }
@@ -189,7 +191,7 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
                 room->web->runJavaScript("window.cloudOrder?.cancel()");
                 guard->stop();guard->deleteLater();
                 setSending(false);
-                message->setText("已取消赠送");
+                message->setText(uiText("已取消赠送"));
                 return;
             }
             state->decided=false;
@@ -219,11 +221,11 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
                 bill->setEnabled(true);
                 bill->show();
                 cancelGift->setFocus(Qt::OtherFocusReason);
-                message->setText("请核对下方订单，超时自动取消");
+                message->setText(uiText("请核对下方订单，超时自动取消"));
                 return;
             }
-            if(status=="confirmed"){message->setText("已确认，等待斗鱼回执…");return;}
-            if(status=="submitted"){OperationLog::write("gift.submitted",site,elapsedOrder.elapsed(),count);message->setText("已请求赠送，正在等待平台确认…");return;}
+            if(status=="confirmed"){message->setText(uiText("已确认，等待斗鱼回执…"));return;}
+            if(status=="submitted"){OperationLog::write("gift.submitted",site,elapsedOrder.elapsed(),count);message->setText(uiText("已请求赠送，正在等待平台确认…"));return;}
             if(state->ready||status=="preparing"||status.isEmpty())return;
             guard->stop();guard->deleteLater();
             setSending(false);
@@ -238,7 +240,7 @@ void Gifts::submitGift(QPersistentModelIndex index,int count){
                 display();
                 list->horizontalScrollBar()->setValue(scroll);
             }else{
-                const bool ok=status.startsWith("库存已减少")||status.startsWith("余额已减少")||status.contains("赠送成功");
+                const bool ok=status.startsWith(uiText("库存已减少"))||status.startsWith(uiText("余额已减少"))||status.contains(uiText("赠送成功"));
                 OperationLog::write(ok?"gift.verified":"gift.stopped",site,elapsedOrder.elapsed(),count);
                 if(ok)refresh();
             }

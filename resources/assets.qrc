@@ -2,6 +2,7 @@
   <qresource prefix="/">
     <file alias="webview-setup">../build/MicrosoftEdgeWebview2Setup.exe</file>
     <file>theme.qss</file>
+    <file>en.json</file>
     <file>CloudLive.ico</file>
     <file>icons/bilibili.png</file>
     <file>icons/douyu.png</file>

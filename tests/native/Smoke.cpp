@@ -252,3 +252,31 @@ void runExercise(Catalog *cat,Room **rooms,std::function<void(int)> select){
     }
     at(base,[=]{log("done");qApp->quit();});
 }
+
+
+// Only the isolated test profile is used. Grab native controls, not account pages.
+void checkPlayerLayout(Catalog *cat,std::function<void(int)> select){
+    auto window=cat->window();
+    auto sample=[window](QString name){
+        window->grab().scaledToWidth(1150,Qt::SmoothTransformation).save("build/view-"+name+".png");
+    };
+    QTimer::singleShot(800,window,[=]{
+        if(!cat->viewingFollows()){qApp->exit(61);return;}
+        sample("following");
+        cat->category(0);
+    });
+    for(int i=0;i<3;++i){
+        if(i)QTimer::singleShot(i*11000,window,[=]{
+            select(i);
+            if(!cat->viewingFollows()){qApp->exit(62);return;}
+            cat->category(0);
+        });
+        QTimer::singleShot(i*11000+7600,window,[=]{
+            if(!cat->channelCount()){qApp->exit(64+i);return;}
+            cat->tiles[0]->click();
+        });
+    }
+    QTimer::singleShot(9700,window,[=]{sample("single");});
+    QTimer::singleShot(32000,window,[=]{select(3);});
+    QTimer::singleShot(37000,window,[=]{sample("multi");qApp->quit();});
+}

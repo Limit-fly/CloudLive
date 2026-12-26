@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "playback/Stage.h"
 #include "playback/Fullscreen.h"
 #include "playback/FullscreenControls.h"
@@ -6,6 +7,7 @@
 #include "Version.h"
 #include "WindowScreen.h"
 #include "Tray.h"
+#include "ui/Theme.h"
 #include "RuntimeDialog.h"
 #include "core/OperationLog.h"
 #include <QDesktopServices>
@@ -69,6 +71,7 @@ int main(int argc,char **argv){
         extern int checkWindowScreen();
         return checkWindowScreen();
     }
+    const bool layoutCheck=option=="--layout-check";
     const bool webChatCheck=option=="--webchat-check";
     const bool playbackCheck=option=="--playback-check";
     const bool accountCheck=playbackCheck||option=="--account-check"||option=="--identity-check";
@@ -79,7 +82,7 @@ int main(int argc,char **argv){
     if(option=="--auth-ui-test")path+="/LoginLayoutCheck";
     if(option=="--logout-check")path+="/LogoutCheck-"+QUuid::createUuid().toString(QUuid::Id128);
     if(sessionCheck)path+="/SessionCheck";
-    if(option=="--exercise"||option=="--soak"||option=="--test"||option=="--login-test")path+="/TestProfile";
+    if(layoutCheck||option=="--exercise"||option=="--soak"||option=="--test"||option=="--login-test")path+="/TestProfile";
     if(networkTest){
         path=QDir::current().absoluteFilePath("build/guest-"+QUuid::createUuid().toString(QUuid::Id128));
         auto log=QDir::toNativeSeparators(QDir::current().absoluteFilePath("build/traffic.json"));
@@ -97,7 +100,7 @@ int main(int argc,char **argv){
     if(!error.isEmpty()){
         if(option.isEmpty()){
             QApplication failure(argc,argv);
-            QMessageBox::critical(nullptr,"登录数据保护",error+"。为保护登录数据，未打开浏览器。请确认目录位于支持 EFS 的 NTFS 卷，并关闭其他实例后重试。");
+            QMessageBox::critical(nullptr,uiText("登录数据保护"),error+uiText("。为保护登录数据，未打开浏览器。请确认目录位于支持 EFS 的 NTFS 卷，并关闭其他实例后重试。"));
         }else{
             QFile log("session-error.log");
             if(log.open(QFile::WriteOnly))log.write(error.toUtf8());
@@ -112,6 +115,7 @@ int main(int argc,char **argv){
     app.setProperty("efsEnabled",efs);
     QFile css(":/theme.qss");
     if(css.open(QFile::ReadOnly))app.setStyleSheet(QString::fromUtf8(css.readAll()));
+    if(option.isEmpty())Language::setEnglish(QSettings().value("ui/language").toString()=="en");
     if(option=="--runtime-ui-test")return showRuntimeDialog(true)?0:14;
     if(!runtimeReady&&!showRuntimeDialog(false))return 12;
 
@@ -141,11 +145,18 @@ int main(int argc,char **argv){
     }
     const bool loginTest=option=="--login-test";
     const bool audit=app.arguments().contains("--audit")||app.arguments().contains("--audit-switch");
-    const bool test=webChatCheck||option=="--exercise"||option=="--soak"||accountCheck||loginTest||app.arguments().contains("--test")||audit;
+    const bool test=layoutCheck||webChatCheck||option=="--exercise"||option=="--soak"||accountCheck||loginTest||app.arguments().contains("--test")||audit;
 
+    QSettings config;
+    if(!test){
+        Language::setEnglish(config.value("ui/language").toString()=="en");
+        Theme::apply(config);
+        Theme::watch(config);
+    }
+    if(layoutCheck)Language::setEnglish(true);
     QWidget window;
-    window.setWindowTitle(audit?"网络流量测试中 · 完成后自动关闭":QStringLiteral("云上直播  ·  CloudLive  v")+QCoreApplication::applicationVersion());
-    if(!efs&&!audit)window.setWindowTitle(window.windowTitle()+"  ·  系统未启用 EFS");
+    window.setWindowTitle(audit?uiText("网络流量测试中 · 完成后自动关闭"):uiText("云上直播  ·  CloudLive  v")+QCoreApplication::applicationVersion());
+    if(!efs&&!audit)window.setWindowTitle(window.windowTitle()+uiText("  ·  系统未启用 EFS"));
     window.setMinimumSize(1060,650);
     auto body=new QVBoxLayout(&window);
     body->setContentsMargins(18,12,18,14);
@@ -155,6 +166,7 @@ int main(int argc,char **argv){
     top->setContentsMargins(0,0,0,0);
     auto stage=new Stage;
     auto cat=stage->catalog;
+    if(!test||layoutCheck)cat->startWithFollowing();
     if(!test)for(int i=0;i<3;++i)stage->rooms[i]->watched=[i](Channel c){
         WatchHistory::record(i,c);
     };
@@ -183,7 +195,7 @@ int main(int argc,char **argv){
     };
     QButtonGroup tabs;
     for(int i=0;i<4;i++){
-        auto b=button(top,i==3?"多屏同看":sites[i].name);
+        auto b=button(top,i==3?uiText("多屏同看"):uiText(sites[i].name));
         b->setObjectName("tab");
         if(i<3){
             b->setIcon(platformTabIcon(i));
@@ -196,8 +208,8 @@ int main(int argc,char **argv){
     Fullscreen fullscreen(&window,stage,header,bottom,gifts,body);
     fullscreen.addButtons(top);
     auto searchBox=new QLineEdit;
-    searchBox->setPlaceholderText("搜索直播间或主播");
-    searchBox->setAccessibleName("搜索直播间或主播");
+    searchBox->setPlaceholderText(uiText("搜索直播间或主播"));
+    searchBox->setAccessibleName(uiText("搜索直播间或主播"));
     searchBox->setObjectName("roomSearch");
     searchBox->setClearButtonEnabled(true);
     searchBox->setMaxLength(80);
@@ -205,21 +217,21 @@ int main(int argc,char **argv){
     searchBox->setMaximumWidth(330);
     searchBox->setFixedHeight(36);
     auto submit=searchBox->addAction(headerIcon(Symbol::Search),QLineEdit::LeadingPosition);
-    submit->setToolTip("搜索当前平台");
+    submit->setToolTip(uiText("搜索当前平台"));
     top->addWidget(searchBox,3);
     QCheckBox *checks[3];
     for(int i=0;i<3;i++){
-        checks[i]=new QCheckBox(sites[i].name);
+        checks[i]=new QCheckBox(uiText(sites[i].name));
         top->addWidget(checks[i]);
     }
-    auto cancel=button(top,"取消选台");
-    auto pick=button(bar,"选直播间");
+    auto cancel=button(top,uiText("取消选台"));
+    auto pick=button(bar,uiText("选直播间"));
     auto label=new NowPlaying;
     label->setTextFormat(Qt::PlainText);
     label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
     bar->addWidget(label,1);
     auto primary=new PlayerCombo;
-    primary->setFixedWidth(125);
+    primary->setFixedWidth(144);
     bar->addWidget(primary);
     auto controls=new QWidget;
     controls->setObjectName("playbackControls");
@@ -227,32 +239,32 @@ int main(int argc,char **argv){
     controlsRow->setContentsMargins(0,0,0,0);
     controlsRow->setSpacing(bar->spacing());
     bar->addWidget(controls);
-    auto mute=button(controlsRow,"静音");
+    auto mute=button(controlsRow,uiText("静音"));
     mute->setObjectName("masterMute");
     auto playback=new PlaybackBar(controlsRow,test);
     auto floating=new FullscreenControls(stage,bar,controls,playback,mute);
     fullscreen.setControls(floating);
-    auto retry=button(bar,"重试");
-    auto login=button(top,"账号登录");
+    auto retry=button(bar,uiText("重试"));
+    auto login=button(top,uiText("账号登录"));
     auto identity=test&&!accountCheck&&option!="--test"?nullptr:new Identity(&window,login);
     login->setMaximumWidth(252);
     login->setEnabled(!audit);
-    login->setToolTip(efs?"登录会话由当前 Windows 用户的 EFS 保护":"当前系统不支持 EFS，仅使用 WebView2 默认保护");
+    login->setToolTip(efs?uiText("登录会话由当前 Windows 用户的 EFS 保护"):uiText("当前系统不支持 EFS，仅使用 WebView2 默认保护"));
 
-    auto member=button(bar,"开通舰长");
+    auto member=button(bar,uiText("开通舰长"));
     member->setObjectName("membership");
-    auto giftToggle=button(bar,"礼物");
+    auto giftToggle=button(bar,uiText("礼物"));
     giftToggle->setCheckable(true);
     giftToggle->setObjectName("filter");
-    auto chatStyle=button(bar,"网页聊天");
+    auto chatStyle=button(bar,uiText("网页聊天"));
     chatStyle->setObjectName("filter");
     chatStyle->setFixedHeight(34);
-    auto chat=button(bar,"隐藏聊天");
-    chat->setToolTip("显示或隐藏聊天栏  Ctrl+H");
+    auto chat=button(bar,uiText("隐藏聊天"));
+    chat->setToolTip(uiText("显示或隐藏聊天栏  Ctrl+H"));
     chat->setObjectName("chatToggle");
-    auto fit=button(bar,"完整画面");
+    auto fit=button(bar,uiText("完整画面"));
     for(auto b:{pick,mute,chat,fit,retry,member,giftToggle})b->setFixedHeight(34);
-    fit->setToolTip("切换等比铺满和完整显示");
+    fit->setToolTip(uiText("切换等比铺满和完整显示"));
     fit->setCheckable(true);
     fit->setChecked(true);
     mute->setCheckable(true);
@@ -265,7 +277,6 @@ int main(int argc,char **argv){
     QList<int> enabled;
     Channel last[3];
     bool resume[3]={};
-    QSettings config;
     if(!test){
         for(auto id:config.value("layout").toStringList()){
             int i=id.toInt();
@@ -301,15 +312,15 @@ int main(int argc,char **argv){
         if(picker>=0)return;
         for(int i:stage->order){
             if(stage->rooms[i]->pictureWarning){
-                label->setText(sites[i].name+" · 画面持续偏黑，请选中该直播间并点击「重试」刷新");
+                label->setText(uiText(sites[i].name)+uiText(" · 画面持续偏黑，请选中该直播间并点击「重试」刷新"));
                 return;
             }
             if(stage->rooms[i]->audioWarning){
-                label->setText(sites[i].name+" · 声音异常，请选中该直播间并点击「重试」刷新");
+                label->setText(uiText(sites[i].name)+uiText(" · 声音异常，请选中该直播间并点击「重试」刷新"));
                 return;
             }
         }
-        label->setText(sites[lead].name+"   /   "+last[lead].title);
+        label->setText(uiText(sites[lead].name)+"   /   "+last[lead].title);
     };
     for(int i=0;i<3;i++)stage->rooms[i]->playbackStatusChanged=updateRoomLabel;
     auto render=[&]{
@@ -337,27 +348,27 @@ int main(int argc,char **argv){
         bottom->setVisible(picker<0&&!stage->immersive);
         giftToggle->setVisible(picker<0);
         if(picker>=0)giftToggle->setChecked(false);
-        giftToggle->setText(giftToggle->isChecked()?"收起礼物":"显示礼物");
-        member->setText(QStringList{"开通舰长","开通钻粉","主播会员"}.at(lead));
+        giftToggle->setText(giftToggle->isChecked()?uiText("收起礼物"):uiText("显示礼物"));
+        member->setText(QStringList{uiText("开通舰长"),uiText("开通钻粉"),uiText("主播会员")}.at(lead));
         giftToggle->setShortcut(QKeySequence("Ctrl+G"));
         if(!giftToggle->isChecked())gifts->bind(nullptr,-1);
         cancel->setVisible(picker>=0&&((multi&&!enabled.isEmpty())||(!multi&&!last[tab].id.isEmpty())));
-        pick->setText(multi?"主画面换房":"选直播间");
+        pick->setText(multi?uiText("主画面换房"):uiText("选直播间"));
         primary->clear();
-        for(int i:order)primary->addItem("主画面 · "+sites[i].name,i);
+        for(int i:order)primary->addItem(uiText("主画面 · ")+uiText(i==0&&Language::english()?QString("B站"):sites[i].name),i);
         primary->setVisible(order.size()>1);
         stage->arrange();
         if(identity)identity->select(picker>=0?picker:lead);
-        else login->setText(sites[picker>=0?picker:lead].name+"登录");
+        else login->setText(uiText(sites[picker>=0?picker:lead].name)+(Language::english()?" · Sign in":"登录"));
         chatStyle->setVisible(!multi&&picker<0);
-        chatStyle->setText(overlayChat?"切到网页":"透明聊天");
-        chatStyle->setToolTip(overlayChat?"切换到平台原生聊天栏":"切换到画面右侧的透明聊天");
-        chat->setText(chat->isChecked()?"隐藏聊天":"显示聊天");
+        chatStyle->setText(overlayChat?uiText("切到网页"):uiText("透明聊天"));
+        chatStyle->setToolTip(overlayChat?uiText("切换到平台原生聊天栏"):uiText("切换到画面右侧的透明聊天"));
+        chat->setText(chat->isChecked()?uiText("隐藏聊天"):uiText("显示聊天"));
         chat->setShortcut(QKeySequence("Ctrl+H"));
         fit->setVisible(!chat->isChecked()||(!multi&&overlayChat));
-        fit->setText(fit->isChecked()?"铺满画面":"完整画面");
-        mute->setText(multi?(mute->isChecked()?"恢复全部":"全部静音"):(mute->isChecked()?"取消静音":"静音"));
-        chat->setToolTip(multi?"显示或隐藏主画面聊天栏  Ctrl+H":"显示或隐藏聊天栏  Ctrl+H");
+        fit->setText(fit->isChecked()?uiText("铺满画面"):uiText("完整画面"));
+        mute->setText(multi?(mute->isChecked()?uiText("恢复全部"):uiText("全部静音")):(mute->isChecked()?uiText("取消静音"):uiText("静音")));
+        chat->setToolTip(multi?uiText("显示或隐藏主画面聊天栏  Ctrl+H"):uiText("显示或隐藏聊天栏  Ctrl+H"));
         if(picker>=0){
             playback->bind(nullptr,-1);
             cat->browse(picker);
@@ -490,18 +501,25 @@ int main(int argc,char **argv){
         };
     }
     auto menu=new QMenu(&window);
-    auto signIn=menu->addAction(headerIcon(Symbol::Account),"登录账号");
-    auto refreshStatus=menu->addAction(headerIcon(Symbol::Refresh),"刷新登录状态");
+    auto signIn=menu->addAction(headerIcon(Symbol::Account),uiText("登录账号"));
+    auto refreshStatus=menu->addAction(headerIcon(Symbol::Refresh),uiText("刷新登录状态"));
     if(!test){
         OperationLog::start();
         QObject::connect(&app,&QApplication::aboutToQuit,[]{OperationLog::write("app.exit");});
         Update::attach(&window,menu);
-        attachTray(window,config,menu);
-        auto logs=menu->addAction("打开日志目录");
+        attachTray(window,config,menu,[&]{
+            window.setWindowTitle(uiText("云上直播  ·  CloudLive  v")+QCoreApplication::applicationVersion()+(efs?QString():uiText("  ·  系统未启用 EFS")));
+            for(int i=0;i<3;++i){
+                stage->bars[i]->grip->setText("⠿  "+uiText(i==0?QString("B站"):sites[i].name));
+                if(auto field=stage->chats[i]->findChild<QLineEdit*>())field->setPlaceholderText(uiText("发给")+uiText(sites[i].name)+(Language::english()?"…":"直播间…"));
+            }
+            if(picker<0||cat->query().isEmpty())render();
+        });
+        auto logs=menu->addAction(uiText("打开日志目录"));
         QObject::connect(logs,&QAction::triggered,[]{QDesktopServices::openUrl(QUrl::fromLocalFile(OperationLog::directory()));});
     }
     menu->addSeparator();
-    auto signOut=menu->addAction(headerIcon(Symbol::Exit,QColor("#dd3048")),"退出登录");
+    auto signOut=menu->addAction(headerIcon(Symbol::Exit,QColor("#dd3048")),uiText("退出登录"));
     auto arrow=accountChevron(login,menu);
     arrow->setVisible(identity!=nullptr);
     auto currentSite=[&]{return picker>=0?picker:lead;};
@@ -519,7 +537,7 @@ int main(int argc,char **argv){
     });
     auto openMenu=[&]{
         int i=currentSite();
-        signOut->setText("退出"+sites[i].name+"登录");
+        signOut->setText(Language::english()?"Sign out of "+uiText(sites[i].name):"退出"+sites[i].name+"登录");
         signOut->setVisible(identity->hasName(i));
         signIn->setVisible(!identity->hasName(i));
         menu->popup(login->mapToGlobal(QPoint(login->width()-menu->sizeHint().width(),login->height()+6)));
@@ -534,7 +552,7 @@ int main(int argc,char **argv){
         if(picker>=0&&cat->viewingHistory())cat->category(-2);
         if(loginTest){
             QFile results("login-test.log");
-            if(results.open(QFile::Append))results.write((sites[site].name+(opened?" qt-qr-and-panel\n":" missing\n")).toUtf8());
+            if(results.open(QFile::Append))results.write((uiText(sites[site].name)+(opened?" qt-qr-and-panel\n":" missing\n")).toUtf8());
         }else if(opened && picker<0){
             stage->rooms[site]->start(last[site]);
             render();
@@ -552,8 +570,8 @@ int main(int argc,char **argv){
     });
     QObject::connect(signOut,&QAction::triggered,[&]{
         const int i=currentSite();
-        if(QMessageBox::question(&window,"退出登录",
-            "仅退出云上直播中的"+sites[i].name+"账号？其他平台和外部浏览器不受影响。当前平台的页面将重新加载。",
+        if(QMessageBox::question(&window,uiText("退出登录"),
+            uiText("仅退出云上直播中的")+uiText(sites[i].name)+uiText("账号？其他平台和外部浏览器不受影响。当前平台的页面将重新加载。"),
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
         const bool follows=picker>=0&&cat->viewingFollows();
         const bool history=picker>=0&&cat->viewingHistory();
@@ -564,14 +582,14 @@ int main(int argc,char **argv){
             stage->rooms[i]->stop();
         }
         window.setEnabled(false);
-        login->setText("正在退出…");
+        login->setText(uiText("正在退出…"));
         identity->logout(i,[&,i,follows,history](bool ok){
             OperationLog::write(ok?"logout.done":"logout.failed",i);
             window.setEnabled(true);
             if(picker<0)render();
             else if(follows)cat->category(-1);
             else if(history)cat->category(-2);
-            if(!ok)QMessageBox::warning(&window,"退出登录","未能确认会话已清除，请刷新登录状态再试。");
+            if(!ok)QMessageBox::warning(&window,uiText("退出登录"),uiText("未能确认会话已清除，请刷新登录状态再试。"));
         });
     });
     QObject::connect(retry,&QPushButton::clicked,[&]{stage->rooms[lead]->retry();render();});
@@ -608,13 +626,20 @@ int main(int argc,char **argv){
             if(!ticks++)identity->select(i,true);
             if(ticks<82&&!identity->matches(i))return;
             QFile out("build/identity-check.log");out.open(QFile::Append);
-            out.write(QByteArray::number(i)+" "+(identity->matches(i)?"nickname":login->text().contains("登录")?"guest":"unknown")+" "+QByteArray::number(ticks*250)+"ms\n");
+            out.write(QByteArray::number(i)+" "+(identity->matches(i)?"nickname":login->text().contains(uiText("登录"))?"guest":"unknown")+" "+QByteArray::number(ticks*250)+"ms\n");
             ticks=0;if(++step==6)app.quit();
         });
         probe.start(250);return app.exec();
     }
     if(option!="--soak")select(0);
-    if(option=="--soak")runSoak(&window,cat,stage->rooms,gifts,&tabs,checks,primary,mute);
+    if(layoutCheck){
+        extern void checkPlayerLayout(Catalog*,std::function<void(int)>);
+        mute->setChecked(true);
+        checkPlayerLayout(cat,[&](int i){
+            if(i==3){enabled.clear();for(int j=0;j<3;j++)if(!last[j].id.isEmpty())enabled.append(j);}
+            select(i);
+        });
+    }else if(option=="--soak")runSoak(&window,cat,stage->rooms,gifts,&tabs,checks,primary,mute);
     else if(option=="--exercise")runExercise(cat,stage->rooms,[&](int i){tabs.button(i)->click();});
     else if(accountCheck){
         extern void runAccountCheck(Catalog*,Room**,Identity*,QComboBox*,std::function<void(int)>);

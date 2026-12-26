@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "platforms/Platform.h"
 #include "browser/Browser.h"
 #include "browser/Scripts.h"
@@ -17,16 +18,16 @@
 bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     QDialog dialog(parent);
     const auto site=sites[platform];
-    dialog.setWindowTitle(site.name+" · 登录");
+    dialog.setWindowTitle(uiText(site.name)+uiText(" · 登录"));
     auto layout=new QVBoxLayout(&dialog);
     layout->setContentsMargins(18,14,18,14);
     auto top=new QHBoxLayout;
     layout->addLayout(top);
-    auto title=new QLabel(site.name+"登录");
+    auto title=new QLabel(uiText(site.name)+(Language::english()?" · Sign in":"登录"));
     title->setObjectName("loginTitle");
     top->addWidget(title);
     top->addStretch();
-    auto mode=new QPushButton("全部登录方式");
+    auto mode=new QPushButton(uiText("全部登录方式"));
     top->addWidget(mode);
     auto area=new QWidget;
     layout->addWidget(area,1);
@@ -39,12 +40,12 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     layout->addWidget(hint);
     auto buttons=new QHBoxLayout;
     layout->addLayout(buttons);
-    auto retry=new QPushButton("重新加载");
-    auto done=new QPushButton("完成登录");
+    auto retry=new QPushButton(uiText("重新加载"));
+    auto done=new QPushButton(uiText("完成登录"));
     done->setObjectName("accent");
     buttons->addWidget(retry);
     buttons->addWidget(done);
-    auto security=new QLabel(qApp->property("efsEnabled").toBool()?"登录会话已启用 Windows EFS 加密":"未启用 EFS，请勿在共享设备登录");
+    auto security=new QLabel(qApp->property("efsEnabled").toBool()?uiText("登录会话已启用 Windows EFS 加密"):uiText("未启用 EFS，请勿在共享设备登录"));
     security->setAlignment(Qt::AlignCenter);
     layout->addWidget(security);
     for(auto b:{mode,retry,done})b->setAutoDefault(false);
@@ -73,7 +74,7 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     auto park=[&]{surface->setGeometry(-1500,0,full.width(),full.height());};
     auto display=[&](bool expanded){
         all=expanded;
-        mode->setText(all?"仅扫码":"全部登录方式");
+        mode->setText(all?uiText("仅扫码"):uiText("全部登录方式"));
         area->setFixedSize(all?full:QSize(350,260));
         code->setGeometry(area->rect());
         layout->activate();
@@ -81,15 +82,15 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
         dialog.move(screen.center()-dialog.rect().center());
         if(all&&ready){
             surface->setGeometry(area->rect());
-            hint->setText("请在上方完成平台验证，登录成功后点击「完成登录」");
+            hint->setText(uiText("请在上方完成平台验证，登录成功后点击「完成登录」"));
         }else park();
     };
     auto reset=[&]{
         ++epoch;
         tries=missing=0;clicked=pending=shown=ready=false;
         done->setEnabled(false);
-        code->setText(all?"正在加载登录选项…":"正在获取二维码…");
-        hint->setText("请稍候");
+        code->setText(all?uiText("正在加载登录选项…"):uiText("正在获取二维码…"));
+        hint->setText(uiText("请稍候"));
         park();
         web->setUrl(url);
         poll.start(550);
@@ -110,22 +111,22 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
         park();
         done->setEnabled(false);
         record("navigation-error "+QString::number(status));
-        code->setText(status==7?"连接超时":status==13?"域名解析失败":
-            status>0&&status<=5?"证书验证失败":"无法连接登录服务");
-        hint->setText(QString("请检查网络及系统代理后重新加载（%1）").arg(status));
+        code->setText(status==7?uiText("连接超时"):status==13?uiText("域名解析失败"):
+            status>0&&status<=5?uiText("证书验证失败"):uiText("无法连接登录服务"));
+        hint->setText(QString(uiText("请检查网络及系统代理后重新加载（%1）")).arg(status));
         if(test)QTimer::singleShot(100,&dialog,&QDialog::reject);
     });
     QObject::connect(web,&QWebView::loginNavigating,&dialog,[&]{
         ++epoch;pending=ready=false;
         park();
-        code->setText("正在更新登录状态…");
+        code->setText(uiText("正在更新登录状态…"));
     });
     QObject::connect(&poll,&QTimer::timeout,&dialog,[&]{
         if(!shown && ++tries>55){
             poll.stop();
             park();
-            code->setText(web->isLoading()?"登录页面连接超时":"未获取到登录选项");
-            hint->setText(web->isLoading()?"请检查网络及系统代理后重新加载":"可能已登录或平台暂不可用，请重新加载");
+            code->setText(web->isLoading()?uiText("登录页面连接超时"):uiText("未获取到登录选项"));
+            hint->setText(web->isLoading()?uiText("请检查网络及系统代理后重新加载"):uiText("可能已登录或平台暂不可用，请重新加载"));
             record(web->isLoading()?"load-timeout":"panel-timeout");
             return;
         }
@@ -138,8 +139,8 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
                 if(box.size()!=6){
                     if(shown&&++missing>=3){
                         poll.stop();park();ready=false;
-                        code->setText("登录面板已关闭");
-                        hint->setText("若已登录，请点击完成登录。否则请重新加载");
+                        code->setText(uiText("登录面板已关闭"));
+                        hint->setText(uiText("若已登录，请点击完成登录。否则请重新加载"));
                     }
                     return;
                 }
@@ -172,12 +173,12 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
                     if(all)return;
                     auto qr=loginQr(frame,rect);
                     if(qr.isNull()){
-                        if(shown)code->setText("请在手机确认，或重新加载二维码");
+                        if(shown)code->setText(uiText("请在手机确认，或重新加载二维码"));
                         return;
                     }
                     shown=true;
                     code->setPixmap(QPixmap::fromImage(qr.scaled(208,208,Qt::KeepAspectRatio,Qt::FastTransformation)));
-                    hint->setText("用"+site.name+"手机应用扫码，确认后自动核对登录状态");
+                    hint->setText(uiText("用")+uiText(site.name)+uiText("手机应用扫码，确认后自动核对登录状态"));
                     done->setEnabled(true);
                     if(test){qrSeen=true;record("qr-ready");mode->click();}
                 });

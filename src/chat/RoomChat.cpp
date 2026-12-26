@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "browser/Scripts.h"
 #include "RoomChat.h"
 #include <QScrollBar>
@@ -26,25 +27,25 @@ RoomChat::RoomChat(Room *source,int platform,QWidget *parent):QWidget(parent),ro
     history->setAcceptRichText(false);
     history->setReadOnly(true);
     history->document()->setMaximumBlockCount(100);
-    history->setAccessibleName(sites[site].name+"聊天消息");
+    history->setAccessibleName(uiText(sites[site].name)+uiText("聊天消息"));
     history->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     history->setWordWrapMode(QTextOption::WrapAnywhere);
     history->setMinimumHeight(14);
     history->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
     history->document()->setDocumentMargin(2);
-    history->setPlaceholderText("等待直播间消息…");
+    history->setPlaceholderText(uiText("等待直播间消息…"));
     col->addWidget(history,1);
     auto row=new QHBoxLayout;
     row->setSpacing(6);
     draft=new QLineEdit;
     draft->setObjectName("roomDraft");
-    draft->setAccessibleName(sites[site].name+"弹幕输入");
-    draft->setPlaceholderText("发给"+sites[site].name+"直播间…");
+    draft->setAccessibleName(uiText(sites[site].name)+uiText("弹幕输入"));
+    draft->setPlaceholderText(uiText("发给")+uiText(sites[site].name)+(Language::english()?"…":"直播间…"));
     draft->setFixedHeight(28);
     auto emoji=new QPushButton("☺");
     emoji->setObjectName("emojiChoose");
-    emoji->setAccessibleName("免费表情");
-    emoji->setToolTip("免费表情");
+    emoji->setAccessibleName(uiText("免费表情"));
+    emoji->setToolTip(uiText("免费表情"));
     emoji->setFixedSize(28,28);
     emoji->setFocusPolicy(Qt::NoFocus);
     emoji->setCursor(Qt::PointingHandCursor);
@@ -54,16 +55,16 @@ RoomChat::RoomChat(Room *source,int platform,QWidget *parent):QWidget(parent),ro
     row->addWidget(draft,1);
     counter=new QLabel(draft);
     counter->setObjectName("draftCount");
-    counter->setAccessibleName("发言字数");
+    counter->setAccessibleName(uiText("发言字数"));
     counter->setAlignment(Qt::AlignCenter);
     auto inside=new QHBoxLayout(draft);
     inside->setContentsMargins(0,0,10,0);
     inside->addStretch();
     inside->addWidget(counter);
     draft->setMinimumWidth(72);
-    send=new QPushButton("发送");
+    send=new QPushButton(uiText("发送"));
     send->setObjectName("roomSend");
-    send->setAccessibleName(sites[site].name+"发送弹幕");
+    send->setAccessibleName(uiText(sites[site].name)+uiText("发送弹幕"));
     send->setFixedSize(58,28);
     send->setEnabled(false);
     send->setCursor(Qt::PointingHandCursor);
@@ -85,8 +86,8 @@ bool RoomChat::updateCount(){
         counter->setText(label);
         counter->setStyleSheet(QString("background:transparent;border:none;padding:0;")+(over?"color:#da2142;font-weight:bold;font-size:12px":"color:#757c90;font-size:12px"));
         draft->setTextMargins(0,0,counter->sizeHint().width()+4,0);
-        counter->setToolTip(over?QString("超出 %1 个计数单位，草稿已保留").arg(used-limit):
-            !limit?"正在读取平台发言上限":site==0?"英文计 1，汉字计 2，常见表情计 4":"汉字和英文计 1，常见表情计 2");
+        counter->setToolTip(over?QString(uiText("超出 %1 个计数单位，草稿已保留")).arg(used-limit):
+            !limit?uiText("正在读取平台发言上限"):site==0?uiText("英文计 1，汉字计 2，常见表情计 4"):uiText("汉字和英文计 1，常见表情计 2"));
     }
     send->setEnabled(!sending&&limit>0&&!over&&!text.trimmed().isEmpty());
     return send->isEnabled();
@@ -95,11 +96,11 @@ void RoomChat::display(bool visible){
     if(visible&&boundId!=room->current.id){
         ++epoch;boundId=room->current.id;
         const auto author=room->current.author;
-        heading->setText(sites[site].name+"  ·  "+(author.isEmpty()?QString("直播聊天"):author));
+        heading->setText(uiText(sites[site].name)+"  ·  "+(author.isEmpty()?QString(uiText("直播聊天")):author));
         heading->setToolTip(room->current.title);
         reading=-1;sending=false;
         draft->setReadOnly(false);
-        draft->clear();send->setText("发送");
+        draft->clear();send->setText(uiText("发送"));
         history->clear();lastFeed.clear();limit=0;updateCount();
     }
     setVisible(visible);
@@ -197,7 +198,7 @@ void RoomChat::read(){
 }
 void RoomChat::finish(QString error){
     sending=false;
-    draft->setReadOnly(false);send->setText("发送");
+    draft->setReadOnly(false);send->setText(uiText("发送"));
     if(error.isEmpty())draft->clear();
     else if(isVisible())QToolTip::showText(send->mapToGlobal(QPoint(0,0)),error,send,{},5000);
     updateCount();
@@ -206,9 +207,9 @@ void RoomChat::submit(){submitDraft(false);}
 void RoomChat::submitDraft(bool replace){
     auto text=draft->text().trimmed();
     if(!updateCount()||!isVisible()||boundId!=room->current.id)return;
-    if(!room->active||!room->prepared()){finish("直播间正在连接，草稿已保留");return;}
+    if(!room->active||!room->prepared()){finish(uiText("直播间正在连接，草稿已保留"));return;}
     if(!room->playing||room->web->isLoading()){
-        finish("请等待当前直播间加载完成");return;
+        finish(uiText("请等待当前直播间加载完成"));return;
     }
     // Bilibili redirects a numeric room to its public short alias.
     QString target=boundId;
@@ -217,22 +218,22 @@ void RoomChat::submitDraft(bool replace){
         const auto match=QRegularExpression("^/(?:blanc/)?([0-9]+)/?$").match(url.path());
         if(match.hasMatch())target=match.captured(1);
     }
-    sending=true;draft->setReadOnly(true);send->setEnabled(false);send->setText("提交中");
+    sending=true;draft->setReadOnly(true);send->setEnabled(false);send->setText(uiText("提交中"));
     const auto args=QJsonDocument(QJsonArray{sites[site].host,target,text,replace}).toJson(QJsonDocument::Compact);
     const auto id=epoch;
     const int action=++sendNumber;
     QTimer::singleShot(6500,this,[this,id,action]{
-        if(epoch==id&&action==sendNumber&&sending)finish("提交结果未知，请核对消息后再操作");
+        if(epoch==id&&action==sendNumber&&sending)finish(uiText("提交结果未知，请核对消息后再操作"));
     });
     const auto revision=room->revision();
     room->web->runJavaScript(scriptText("chatSend")+"("+QString::fromUtf8(args)+")",
         [this,guard=QPointer<RoomChat>(this),id,revision,action,text](QVariant result){
         if(!guard||epoch!=id||action!=sendNumber||!sending)return;
-        if(revision!=room->revision()||result.toString().isEmpty()){finish("未能确认提交，请先核对聊天记录");return;}
+        if(revision!=room->revision()||result.toString().isEmpty()){finish(uiText("未能确认提交，请先核对聊天记录"));return;}
         if(result.toString()=="draft-conflict"){
-            finish("网页里另有草稿，未发送");
+            finish(uiText("网页里另有草稿，未发送"));
             if(!isVisible())return;
-            const auto answer=QMessageBox::question(this,"网页已有草稿","要用当前内容替换网页草稿并发送吗？取消将保留两份草稿。",
+            const auto answer=QMessageBox::question(this,uiText("网页已有草稿"),uiText("要用当前内容替换网页草稿并发送吗？取消将保留两份草稿。"),
                                                      QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel);
             if(guard&&answer==QMessageBox::Yes&&epoch==id&&revision==room->revision()&&draft->text().trimmed()==text)submitDraft(true);
             return;
@@ -240,9 +241,9 @@ void RoomChat::submitDraft(bool replace){
         if(result.toString()!="submitted"){finish(result.toString());return;}
         QTimer::singleShot(900,this,[this,guard,id,revision,action]{
             if(epoch!=id)return;
-            if(revision!=room->revision()){finish("直播间已重连，请核对消息");return;}
+            if(revision!=room->revision()){finish(uiText("直播间已重连，请核对消息"));return;}
             room->web->runJavaScript("window.cloudChatSubmitted?.()",[this,guard,id,action](QVariant cleared){
-                if(guard&&epoch==id&&action==sendNumber)finish(cleared.toBool()?QString():QString("平台尚未确认提交，请先检查发言权限和聊天记录"));
+                if(guard&&epoch==id&&action==sendNumber)finish(cleared.toBool()?QString():QString(uiText("平台尚未确认提交，请先检查发言权限和聊天记录")));
             });
         });
     });

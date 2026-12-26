@@ -2,7 +2,7 @@
 [Setup]
 AppId=Limit-fly.CloudLive
 AppName={#Name}
-AppVersion=1.1.10
+AppVersion=1.1.11
 AppPublisher=Limit-fly
 AppPublisherURL=https://github.com/Limit-fly/CloudLive
 DefaultDirName={localappdata}\Programs\CloudLive
@@ -222,12 +222,16 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  AppDir, Root, Settings: String;
+  AppDir, Root, Settings, Startup, RunKey: String;
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
   AppDir := ExpandConstant('{app}');
   Root := ExpandConstant('{localappdata}\CloudLive');
   Settings := 'Software\CloudLive\CloudLive';
+  RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  if RegQueryStringValue(HKCU, RunKey, 'CloudLive', Startup) and
+     (CompareText(Startup, '"' + AppDir + '\CloudLive.exe"') = 0) then
+    if not RegDeleteValue(HKCU, RunKey, 'CloudLive') then CleanupFailed := True;
   if SafeFolder(AppDir) then begin
     ClearPlatformData(AppDir, 'live.bilibili.com');
     ClearPlatformData(AppDir, 'www.douyu.com');

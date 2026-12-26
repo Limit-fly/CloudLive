@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "core/OperationLog.h"
 #include "WatchHistory.h"
 #include "platforms/Platform.h"
@@ -18,8 +19,8 @@ HistoryPage::HistoryPage(Catalog *owner):QWidget(owner),catalog(owner){
     auto col=new QVBoxLayout(this);
     col->setContentsMargins(0,4,0,0);
     auto bar=new QHBoxLayout;
-    local=new QPushButton("本机记录");
-    account=new QPushButton("B站账号历史");
+    local=new QPushButton(uiText("本机记录"));
+    account=new QPushButton(uiText("B站账号历史"));
     for(auto b:{local,account}){
         b->setCheckable(true);b->setObjectName("filter");bar->addWidget(b);
         connect(b,&QPushButton::clicked,this,[this,b]{cloud=b==account;load();});
@@ -27,25 +28,25 @@ HistoryPage::HistoryPage(Catalog *owner):QWidget(owner),catalog(owner){
     summary=new QLabel;
     summary->setMinimumHeight(32);
     bar->addWidget(summary,1);
-    clearButton=new QPushButton("清除本机记录");
+    clearButton=new QPushButton(uiText("清除本机记录"));
     clearButton->setObjectName("historyClear");
     clearButton->setCheckable(true);
-    auto refresh=new QPushButton("刷新状态");
+    auto refresh=new QPushButton(uiText("刷新状态"));
     bar->addWidget(clearButton);bar->addWidget(refresh);
     connect(refresh,&QPushButton::clicked,this,[this]{load();});
     connect(clearButton,&QPushButton::clicked,this,[this]{
         if(cloud)return;
         if(clearButton->isChecked()){
-            clearButton->setText("再次点击确认清除");
+            clearButton->setText(uiText("再次点击确认清除"));
             QTimer::singleShot(4500,this,[this,v=generation]{
-                if(generation==v){clearButton->setChecked(false);clearButton->setText("清除本机记录");}
+                if(generation==v){clearButton->setChecked(false);clearButton->setText(uiText("清除本机记录"));}
             });
             return;
         }
         const bool cleared=WatchHistory::clear(site);
         OperationLog::write(cleared?"history.cleared":"history.clear_failed",site);
         if(cleared)load();
-        else summary->setText("清除失败，请检查目录写入权限");
+        else summary->setText(uiText("清除失败，请检查目录写入权限"));
     });
     col->addLayout(bar);
     scroll=new QScrollArea;
@@ -88,18 +89,18 @@ void HistoryPage::load(){
     local->setVisible(site==0);
     local->setChecked(!cloud);account->setChecked(cloud);
     clearButton->setVisible(!cloud);
-    clearButton->setText("清除本机记录");clearButton->setChecked(false);
+    clearButton->setText(uiText("清除本机记录"));clearButton->setChecked(false);
     scroll->verticalScrollBar()->setValue(0);
     if(cloud){
         syncing=true;
-        message="正在读取 B 站账号历史…";
+        message=uiText("正在读取 B 站账号历史…");
         catalog->reader->setUrl(QUrl("https://api.live.bilibili.com/xlive/web-ucenter/v1/history/get_history_by_uid?page=1&page_size=60"));
         syncTimer.start(400);
     }else{
         for(auto c:WatchHistory::recent(site))add(c,-1);
         clearButton->setEnabled(!entries.isEmpty());
-        if(!QFileInfo(QCoreApplication::applicationDirPath()).isWritable())message="程序目录不可写，无法保存新记录";
-        else if(entries.isEmpty())message="暂无本机记录，播放直播后会自动记录";
+        if(!QFileInfo(QCoreApplication::applicationDirPath()).isWritable())message=uiText("程序目录不可写，无法保存新记录");
+        else if(entries.isEmpty())message=uiText("暂无本机记录，播放直播后会自动记录");
     }
     arrange();
     if(!cloud)checkNext();
@@ -107,7 +108,7 @@ void HistoryPage::load(){
 void HistoryPage::syncBili(){
     if(++syncTicks>30){
         syncing=false;syncTimer.stop();catalog->reader->setUrl(QUrl("about:blank"));
-        message="账号历史读取超时，请尝试刷新";arrange();return;
+        message=uiText("账号历史读取超时，请尝试刷新");arrange();return;
     }
     catalog->reader->runJavaScript(R"JS((()=>{
       if(location.origin!=='https://api.live.bilibili.com'||!location.pathname.endsWith('/get_history_by_uid'))return null;
@@ -124,7 +125,7 @@ void HistoryPage::syncBili(){
             auto a=item.toList();if(a.size()!=5)continue;
             add(Channel{a[0].toString(),a[1].toString(),a[2].toString(),a[3].toString(),true,true},a[4].isNull()?-1:int(a[4].toInt()==1));
         }
-        message=map.contains("error")?"请登录 B 站或稍后重试":entries.isEmpty()?"账号暂无观看历史":"账号记录请在 B 站管理";
+        message=map.contains("error")?uiText("请登录 B 站或稍后重试"):entries.isEmpty()?uiText("账号暂无观看历史"):uiText("账号记录请在 B 站管理");
         arrange();
     });
 }
@@ -132,7 +133,7 @@ void HistoryPage::add(Channel c,int status){
     static const QRegularExpression id("^[0-9]{1,20}$");
     if(!id.match(c.id).hasMatch())return;
     for(auto &e:entries)if(e.room.id==c.id)return;
-    if(c.title.isEmpty())c.title=c.author.isEmpty()?"直播间 "+c.id:c.author;
+    if(c.title.isEmpty())c.title=c.author.isEmpty()?uiText("直播间 ")+c.id:c.author;
     auto card=new Tile;
     card->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
     card->setFixedHeight(qBound(132,(height()-155)/3,222));
@@ -188,14 +189,14 @@ void HistoryPage::arrange(){
         for(auto &e:entries)if(e.state==state)++count;
         titles[i]->setVisible(count>0||(!entries.isEmpty()&&i<2));
         if(titles[i]->isHidden())continue;
-        titles[i]->setText(QStringList{"正在直播","暂未开播","状态待确认"}[i]+"   "+QString::number(count));
+        titles[i]->setText(QStringList{uiText("正在直播"),uiText("暂未开播"),uiText("状态待确认")}[i]+"   "+QString::number(count));
         grid->setRowMinimumHeight(row,30);
         grid->addWidget(titles[i],row++,0,1,5);
         int n=0;
         for(auto &e:entries)if(e.state==state){
             e.card->item=e.room;
             e.card->item.live=state==1;
-            e.card->setProperty("badge",state<0?QVariant("待确认"):QVariant());
+            e.card->setProperty("badge",state<0?QVariant(uiText("待确认")):QVariant());
             e.card->setFixedHeight(cardHeight);
             grid->setRowMinimumHeight(row+n/5,cardHeight);
             grid->addWidget(e.card,row+n/5,n%5);++n;
@@ -205,6 +206,6 @@ void HistoryPage::arrange(){
     }
     scroll->widget()->setMinimumHeight(grid->minimumSize().height());
     const int left=entries.size()-next+pending;
-    summary->setText(!message.isEmpty()?message:left>0?QString("正在检查开播状态，剩余 %1 间").arg(left):
-        QString("最近观看 %1 间  ·  仅保留最近 60 间").arg(entries.size()));
+    summary->setText(!message.isEmpty()?message:left>0?QString(uiText("正在检查开播状态，剩余 %1 间")).arg(left):
+        QString(uiText("最近观看 %1 间  ·  仅保留最近 60 间")).arg(entries.size()));
 }

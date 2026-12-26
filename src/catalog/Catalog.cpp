@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "platforms/Platform.h"
 #include "browser/Browser.h"
 #include "browser/Scripts.h"
@@ -31,8 +32,8 @@ Catalog::Catalog(QWidget *parent):QWidget(parent){
     groups=new QWidget;
     auto row=new QHBoxLayout(groups);
     row->setContentsMargins(0,0,0,0);
-    liveGroup=new QPushButton("正在直播");
-    offlineGroup=new QPushButton("暂未开播");
+    liveGroup=new QPushButton(uiText("正在直播"));
+    offlineGroup=new QPushButton(uiText("暂未开播"));
     for(auto b:{liveGroup,offlineGroup}){
         b->setObjectName("filter");
         b->setCheckable(true);
@@ -57,10 +58,10 @@ Catalog::Catalog(QWidget *parent):QWidget(parent){
     col->addLayout(foot);
     state=new QLabel;
     foot->addWidget(state,1);
-    foot->addWidget(new QLabel("滚轮上下翻页"));
-    auto refresh=new QPushButton("刷新列表");
-    prev=new QPushButton("上一页");
-    next=new QPushButton("下一页");
+    foot->addWidget(new QLabel(uiText("滚轮上下翻页")));
+    auto refresh=new QPushButton(uiText("刷新列表"));
+    prev=new QPushButton(uiText("上一页"));
+    next=new QPushButton(uiText("下一页"));
     for(auto b:{refresh,prev,next})foot->addWidget(b);
     connect(prev,&QPushButton::clicked,this,[this]{turnPage(-1);});
     connect(next,&QPushButton::clicked,this,[this]{turnPage(1);});
@@ -124,17 +125,17 @@ void Catalog::browse(int platform){
     int i=-2;
     if(directory[site].isEmpty())directory[site]=categories(site);
     auto choices=directory[site].mid(0,7);
-    choices.prepend(Category{"关注","follow"});
-    choices.prepend(Category{"观看历史","history"});
+    choices.prepend(Category{uiText("关注"),"follow"});
+    choices.prepend(Category{uiText("观看历史"),"history"});
     for(const auto &c:choices){
-        auto b=new QPushButton(c.name);
+        auto b=new QPushButton(uiText(c.name));
         b->setObjectName("filter");
         b->setCheckable(true);
         filters->addWidget(b);
         connect(b,&QPushButton::clicked,this,[this,i]{category(i);});
         ++i;
     }
-    more=new QPushButton("全部分类");
+    more=new QPushButton(uiText("全部分类"));
     more->setCheckable(true);
     more->setObjectName("filter");
     more->setMaximumWidth(182);
@@ -146,7 +147,7 @@ void Catalog::browse(int platform){
 void Catalog::category(int index){
     term.clear();
     if(resetSearch)resetSearch();
-    more->setText(index>=7?more->fontMetrics().elidedText(directory[site].at(index).name+" · 全部分类",Qt::ElideRight,152):QString("全部分类"));
+    more->setText(index>=7?more->fontMetrics().elidedText(uiText(directory[site].at(index).name)+uiText(" · 全部分类"),Qt::ElideRight,152):QString(uiText("全部分类")));
     selected[site]=index;
     for(int i=0;i<filters->count()-1;i++)
         static_cast<QPushButton*>(filters->itemAt(i)->widget())->setChecked(i==qMin(index+2,9));
@@ -180,7 +181,7 @@ void Catalog::finishSearch(){
     };
     std::stable_sort(list.begin(),list.end(),[&](const Channel &a,const Channel &b){return rank(a)<rank(b);});
     complete(list);
-    if(!remote)state->setText(list.isEmpty()?"未找到直播间或平台未返回结果，请换个关键词重试":"平台未返回结果，显示已加载的匹配直播间");
+    if(!remote)state->setText(list.isEmpty()?uiText("未找到直播间或平台未返回结果，请换个关键词重试"):uiText("平台未返回结果，显示已加载的匹配直播间"));
 }
 void Catalog::fetch(){
     cancel();
@@ -196,7 +197,7 @@ void Catalog::fetch(){
     if(viewingHistory()){history->open(site);return;}
     if(!term.isEmpty()){
         showPage();
-        state->setText("正在搜索"+sites[site].name+"直播间和主播…");
+        state->setText(uiText("正在搜索")+uiText(sites[site].name)+uiText("直播间和主播…"));
         auto q=QString::fromLatin1(QUrl::toPercentEncoding(term));
         reader->setUrl(QUrl(sites[site].searchUrl.arg(q)));timer.start(350);return;
     }
@@ -207,10 +208,10 @@ void Catalog::fetch(){
     showPage();
     if(!list.isEmpty()){
         if(refreshed.contains(key)&&refreshed.value(key).elapsed()<60000)return;
-        state->setText(state->text()+"  ·  正在刷新");
+        state->setText(state->text()+uiText("  ·  正在刷新"));
     }else{
         for(auto tile:tiles)tile->setProperty("loading",true);
-        state->setText("正在获取"+sites[site].name+"直播间…");
+        state->setText(uiText("正在获取")+uiText(sites[site].name)+uiText("直播间…"));
     }
     auto id=directory[site][selected[site]].key;
     const auto request=sites[site].roomList(id);
@@ -219,7 +220,7 @@ void Catalog::fetch(){
             if(v!=epoch)return;
             cancel();
             showPage();
-            state->setText(list.isEmpty()?"获取直播间超时，请刷新列表或切换分类":"刷新超时，仍显示上次载入的直播间");
+            state->setText(list.isEmpty()?uiText("获取直播间超时，请刷新列表或切换分类"):uiText("刷新超时，仍显示上次载入的直播间"));
         });
         get(request.url,[this,request](QByteArray bytes){
             complete(request.parse(bytes));
@@ -280,7 +281,7 @@ void Catalog::complete(QList<Channel> result){
     cancel();
     if(term.isEmpty()&&result.isEmpty()&&!list.isEmpty()){
         showPage();
-        state->setText("刷新未返回数据，仍显示上次载入的直播间");
+        state->setText(uiText("刷新未返回数据，仍显示上次载入的直播间"));
         return;
     }
     list=result;
@@ -304,9 +305,9 @@ void Catalog::showPage(){
     int count=(list.size()+PageSize-1)/PageSize;
     prev->setEnabled(page>0);
     next->setEnabled(page+1<count);
-    state->setText(count?QString("共 %1 个直播间    ·    第 %2 / %3 页").arg(list.size()).arg(page+1).arg(count):"暂无可用直播间，请刷新或更换分类");
-    if(loadedFollows)state->setText((partial?QString("部分关注  ·  "):QString())+
-        (count?QString("已关注 %1 人    ·    第 %2 / %3 页").arg(online.size()+offline.size()).arg(page+1).arg(count):"该分组暂无主播"));
+    state->setText(count?QString(uiText("共 %1 个直播间    ·    第 %2 / %3 页")).arg(list.size()).arg(page+1).arg(count):uiText("暂无可用直播间，请刷新或更换分类"));
+    if(loadedFollows)state->setText((partial?QString(uiText("部分关注  ·  ")):QString())+
+        (count?QString(uiText("已关注 %1 人    ·    第 %2 / %3 页")).arg(online.size()+offline.size()).arg(page+1).arg(count):uiText("该分组暂无主播")));
     for(int i=0;i<PageSize;i++){
         auto t=tiles[i];
         t->setProperty("loading",false);

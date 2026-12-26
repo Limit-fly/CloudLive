@@ -1,3 +1,4 @@
+#include "ui/Theme.h"
 #pragma once
 #include <QComboBox>
 #include <QTimer>
@@ -24,9 +25,10 @@ public:
         p->setRenderHint(QPainter::Antialiasing);
         p->setPen(Qt::NoPen);
         if(floating)p->setBrush(active&&enabled?QColor(229,37,67,216):hover?QColor(255,255,255,44):QColor(Qt::transparent));
-        else p->setBrush(QColor(active&&enabled?"#ffedf0":hover?"#f5f5f8":"#ffffff"));
+        else p->setBrush(Theme::color(QColor(active&&enabled?"#ffedf0":hover?"#f5f5f8":"#ffffff")));
         p->drawRoundedRect(row,8,8);
         QColor ink(!enabled?"#999ba6":active||hover?"#d92541":"#363642");
+        ink=Theme::color(ink);
         if(floating)ink=enabled?QColor(Qt::white):QColor("#c4c5cd");
         p->setPen(ink);
         auto area=row.adjusted(10,0,-30,0);
@@ -98,12 +100,12 @@ protected:
         bool hot=isEnabled()&&(open||underMouse()||hasFocus());
         QColor ink(!isEnabled()?"#999ba6":hot?"#de2946":"#393943");
         if(window()->property("floating").toBool()){
-            ink=isEnabled()?QColor(Qt::white):QColor("#d1d2d9");
-            p.setPen(hot?QColor("#ff91a4"):QColor(255,255,255,115));
+            ink=isEnabled()?QColor(Qt::white):Theme::color(QColor("#d1d2d9"));
+            p.setPen(hot?Theme::color(QColor("#ff91a4")):QColor(255,255,255,115));
             p.setBrush(hot?QColor(66,27,42,200):QColor(19,21,31,172));
         }else{
-            p.setPen(QColor(hot?"#ffbdc7":"#e5e6eb"));
-            p.setBrush(QColor(hot?"#fff4f6":"#f8f9fb"));
+            p.setPen(Theme::color(QColor(hot?"#ffbdc7":"#e5e6eb")));
+            p.setBrush(Theme::color(QColor(hot?"#fff4f6":"#f8f9fb")));
         }
         QRectF box=QRectF(rect()).adjusted(.5,.5,-.5,-.5);
         p.drawRoundedRect(box,box.height()/2,box.height()/2);

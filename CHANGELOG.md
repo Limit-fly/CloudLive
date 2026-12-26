@@ -1,5 +1,21 @@
 # 云上直播更新记录
 
+## v1.1.11 · Windows x64
+
+### 关注与个性化设置
+
+- 启动时直接打开 B 站「关注」，首次切入斗鱼和抖音也会显示各自的关注列表。正在直播和暂未开播的主播分组显示。
+- 可从托盘右键菜单和账号菜单打开设置，管理当前用户的开机启动选项。
+- 支持中英文切换、跟随 Windows 强调色和自定义 RGB 或十六进制主题色。
+- 开机启动默认关闭。切换语言不会翻译直播标题、聊天消息或平台原生网页。
+
+### 下载与升级
+
+- [安装版](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.11/CloudLive-Setup-x64.exe) 支持选择安装目录和桌面快捷方式。
+- [绿色版](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.11/CloudLive-Portable-x64.zip) 请完整解压至可写目录。
+- 手动升级时，请先从系统托盘退出程序，再覆盖安装或解压至原目录。请勿先卸载，以保留登录、历史和设置。
+- [SHA256 校验文件](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.11/SHA256SUMS.txt)
+
 ## v1.1.10 · Windows x64
 
 ### 多显示器与系统托盘

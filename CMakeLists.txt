@@ -8,7 +8,7 @@ set(SDK "${CMAKE_SOURCE_DIR}/build/compat/sdk/build/native")
 add_executable(CloudLive WIN32
     resources/CloudLive.rc resources/assets.qrc
     src/account/Account.cpp src/account/Identity.cpp src/account/LoginPopup.cpp src/account/LoginQr.cpp
-    src/app/main.cpp src/app/RuntimeDialog.cpp src/app/WindowScreen.cpp src/app/Tray.cpp
+    src/app/main.cpp src/app/RuntimeDialog.cpp src/app/WindowScreen.cpp src/app/Tray.cpp src/app/Preferences.cpp src/ui/Language.cpp src/ui/Theme.cpp
     src/browser/Browser.cpp src/browser/Scripts.cpp src/browser/SessionStore.cpp
     src/catalog/Catalog.cpp src/catalog/Categories.cpp src/catalog/Following.cpp src/catalog/Tile.cpp
     src/chat/EmojiCache.cpp src/chat/EmojiPicker.cpp src/chat/RoomChat.cpp

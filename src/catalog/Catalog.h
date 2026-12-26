@@ -27,6 +27,7 @@ public:
     explicit Catalog(QWidget *parent);
     std::function<void(Channel)> picked;
     void browse(int platform);
+    void startWithFollowing(){for(int &index:selected)index=-1;}
     void cancel();
     void category(int index);
     void search(QString keyword);

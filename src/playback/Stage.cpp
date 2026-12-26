@@ -1,4 +1,6 @@
+#include "ui/Language.h"
 #include "Stage.h"
+#include "ui/Theme.h"
 #include "ui/VolumeSlider.h"
 #include <QApplication>
 #include <QMouseEvent>
@@ -14,8 +16,8 @@ StreamBar::StreamBar(int site,QWidget *parent):QWidget(parent){
     auto row=new QHBoxLayout(this);
     row->setContentsMargins(6,2,5,2);
     row->setSpacing(3);
-    auto name=sites[site].name;
-    grip=new QLabel("⠿  "+(site==0?QString("B站"):name));
+    auto name=uiText(sites[site].name);
+    grip=new QLabel("⠿  "+(site==0?QString(uiText("B站")):name));
     grip->setObjectName("streamGrip");
     grip->setCursor(Qt::OpenHandCursor);
     grip->setMinimumWidth(50);
@@ -30,12 +32,12 @@ StreamBar::StreamBar(int site,QWidget *parent):QWidget(parent){
         row->addWidget(b);
         return b;
     };
-    change=button("换房","roomChange");
-    change->setToolTip("更换"+name+"直播间，其他窗口继续播放");
-    mute=button("静音","roomMute");
+    change=button(uiText("换房"),"roomChange");
+    change->setToolTip(uiText("更换")+name+uiText("直播间，其他窗口继续播放"));
+    mute=button(uiText("静音"),"roomMute");
     mute->setCheckable(true);
     level=new VolumeSlider;
-    level->setAccessibleName(name+"音量");
+    level->setAccessibleName(name+uiText("音量"));
     level->setObjectName("roomVolume");
     level->setCursor(Qt::PointingHandCursor);
     level->setRange(0,100);
@@ -46,20 +48,20 @@ StreamBar::StreamBar(int site,QWidget *parent):QWidget(parent){
     row->addWidget(percent);
     connect(level,&QSlider::valueChanged,this,[this](int v){percent->setText(QString::number(v)+"%");});
     percent->setText("0%");
-    chat=button("收起聊天","roomChat");
+    chat=button(uiText("收起聊天"),"roomChat");
     chat->setCheckable(true);
     chat->setChecked(true);
-    compose=button("发弹幕","compose");
-    compose->setToolTip("打开"+name+"聊天并定位到本房间的输入框");
+    compose=button(uiText("发弹幕"),"compose");
+    compose->setToolTip(uiText("打开")+name+uiText("聊天并定位到本房间的输入框"));
 }
 void StreamBar::sync(bool masterMuted,bool primary){
-    chat->setText(chat->isChecked()?"收起聊天":"展开聊天");
-    mute->setText(mute->isChecked()?"恢复":"静音");
-    mute->setToolTip(masterMuted?"全部静音中，解除全部静音后按此设置播放":mute->isChecked()?"恢复本窗口声音":"仅静音本窗口");
+    chat->setText(chat->isChecked()?uiText("收起聊天"):uiText("展开聊天"));
+    mute->setText(mute->isChecked()?uiText("恢复"):uiText("静音"));
+    mute->setToolTip(masterMuted?uiText("全部静音中，解除全部静音后按此设置播放"):mute->isChecked()?uiText("恢复本窗口声音"):uiText("仅静音本窗口"));
     mute->setDisabled(masterMuted);
-    if(masterMuted)mute->setText("全静音");
-    level->setToolTip("音量 "+QString::number(level->value())+"%");
-    grip->setStyleSheet(primary?"color:#df2945;font-weight:bold;":"color:#454959;font-weight:bold;");
+    if(masterMuted)mute->setText(uiText("全静音"));
+    level->setToolTip(uiText("音量 ")+QString::number(level->value())+"%");
+    grip->setStyleSheet(Theme::style(primary?"color:#df2945;font-weight:bold;":"color:#454959;font-weight:bold;"));
 }
 
 Stage::Stage(QWidget *parent):QWidget(parent){
@@ -76,7 +78,7 @@ Stage::Stage(QWidget *parent):QWidget(parent){
         bar->setObjectName("splitHandle");
         bar->setAttribute(Qt::WA_StyledBackground);
         bar->setCursor(shape);
-        bar->setToolTip("拖动调整画面大小，双击恢复默认比例");
+        bar->setToolTip(uiText("拖动调整画面大小，双击恢复默认比例"));
         bar->installEventFilter(this);
         bar->hide();
         return bar;
@@ -112,7 +114,7 @@ void Stage::arrange(){
         if(header){
             bars[i]->percent->setVisible(box.width()>=405);
             bars[i]->setGeometry(box.x(),box.y(),box.width(),32);
-            bars[i]->grip->setToolTip(n>1?"拖到其他直播窗口交换位置":sites[i].name);
+            bars[i]->grip->setToolTip(n>1?uiText("拖到其他直播窗口交换位置"):uiText(sites[i].name));
             bars[i]->grip->setCursor(n>1?Qt::OpenHandCursor:Qt::ArrowCursor);
             box.adjust(0,32,0,0);
         }
@@ -174,21 +176,21 @@ bool Stage::eventFilter(QObject *obj,QEvent *event){
 
 Channel Stage::chooseRoom(int site){
     QDialog dialog(window());
-    dialog.setWindowTitle("更换直播间 · "+sites[site].name);
+    dialog.setWindowTitle(uiText("更换直播间 · ")+uiText(sites[site].name));
     dialog.resize(QSize(1180,740).boundedTo(window()->screen()->availableGeometry().size()-QSize(40,90)));
     auto column=new QVBoxLayout(&dialog);
     auto row=new QHBoxLayout;
-    auto title=new QLabel(sites[site].name+"  /  更换直播间");
+    auto title=new QLabel(uiText(sites[site].name)+uiText("  /  更换直播间"));
     title->setObjectName("site");
     row->addWidget(title);row->addStretch();
     auto search=new QLineEdit;
-    search->setPlaceholderText("搜索直播间或主播");
+    search->setPlaceholderText(uiText("搜索直播间或主播"));
     search->setClearButtonEnabled(true);
     search->setMinimumWidth(230);
     search->setMaxLength(80);
     row->addWidget(search);
-    auto submit=new QPushButton("搜索");
-    auto cancel=new QPushButton("取消");
+    auto submit=new QPushButton(uiText("搜索"));
+    auto cancel=new QPushButton(uiText("取消"));
     row->addWidget(submit);row->addWidget(cancel);
     column->addLayout(row);
     auto list=new Catalog(&dialog);

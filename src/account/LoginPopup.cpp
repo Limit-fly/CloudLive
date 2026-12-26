@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "LoginPopup.h"
 #include <QApplication>
 #include <QDialog>
@@ -32,7 +33,7 @@ public:
     explicit Authorization(QWidget *owner):QDialog(owner){
         setAttribute(Qt::WA_DeleteOnClose);
         setWindowModality(Qt::WindowModal);
-        setWindowTitle("第三方登录验证");
+        setWindowTitle(uiText("第三方登录验证"));
         resize(QSize(800,640).boundedTo(screen()->availableGeometry().size()-QSize(60,90)));
     }
     ~Authorization(){if(controller)controller->Close();}
@@ -85,7 +86,7 @@ void enableLoginPopups(ICoreWebView2 *view,ICoreWebView2Environment *env){
                             CoTaskMemFree(address);
                             if(!popup||!authUrl(target))return e->put_Cancel(TRUE);
                             if(!target.host().isEmpty()){
-                                popup->setWindowTitle("登录验证 · "+target.host());
+                                popup->setWindowTitle(uiText("登录验证 · ")+target.host());
                                 popup->show();
                             }
                             return S_OK;

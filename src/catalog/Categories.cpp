@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "Catalog.h"
 #include <QtConcurrent>
 #include <QDialog>
@@ -15,13 +16,13 @@ static QList<Category> directoryRows(int site){
 }
 void Catalog::allCategories(){
     QDialog dlg(this);
-    dlg.setWindowTitle(sites[site].name+" · 全部分类");
+    dlg.setWindowTitle(uiText(sites[site].name)+uiText(" · 全部分类"));
     dlg.resize(qMin(840,width()),qMin(540,height()));
     auto col=new QVBoxLayout(&dlg);
     col->setContentsMargins(18,16,18,16);
     auto filter=new QLineEdit;
     filter->setClearButtonEnabled(true);
-    filter->setPlaceholderText("输入分类名称或分区名筛选");
+    filter->setPlaceholderText(uiText("输入分类名称或分区名筛选"));
     auto grid=new QListWidget;
     grid->setViewMode(QListView::IconMode);
     grid->setMovement(QListView::Static);
@@ -39,8 +40,8 @@ void Catalog::allCategories(){
         int i=0;
         const auto search=filter->text().trimmed();
         for(const auto &c:qAsConst(directory[site])){
-            if((c.name+" "+c.group).contains(search,Qt::CaseInsensitive)){
-                auto item=new QListWidgetItem(c.name+"\n"+(c.group.isEmpty()?QString("常用"):c.group),grid);
+            if((c.name+" "+c.group+" "+uiText(c.name)+" "+uiText(c.group)).contains(search,Qt::CaseInsensitive)){
+                auto item=new QListWidgetItem(uiText(c.name)+"\n"+(c.group.isEmpty()?QString(uiText("常用")):uiText(c.group)),grid);
                 item->setTextAlignment(Qt::AlignCenter);
                 item->setData(Qt::UserRole,i);
                 item->setToolTip(c.name.toHtmlEscaped());
@@ -48,7 +49,7 @@ void Catalog::allCategories(){
             }
             ++i;
         }
-        status->setText(QString("%1 个分类   ·   ").arg(grid->count())+(synced[site]?"已同步平台目录":"正在同步平台目录…"));
+        status->setText(QString(uiText("%1 个分类   ·   ")).arg(grid->count())+(synced[site]?uiText("已同步平台目录"):uiText("正在同步平台目录…")));
     };
     connect(filter,&QLineEdit::textChanged,&dlg,populate);
     connect(grid,&QListWidget::itemClicked,&dlg,&QDialog::accept);
@@ -67,7 +68,7 @@ void Catalog::allCategories(){
             }
             synced[site]=!task->result().isEmpty();
             populate();
-            if(!synced[site])status->setText("目录同步失败，已保留常用分类。重新打开可重试");
+            if(!synced[site])status->setText(uiText("目录同步失败，已保留常用分类。重新打开可重试"));
         });
         task->setFuture(QtConcurrent::run(directoryRows,site));
     }

@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "Fullscreen.h"
 #include "FullscreenControls.h"
 #include "Stage.h"
@@ -10,7 +11,7 @@
 
 Fullscreen::Fullscreen(QWidget *w,Stage *s,QWidget *h,QWidget *b,QWidget *g,QVBoxLayout *layout)
     :window(w),header(h),bottom(b),gifts(g),stage(s),body(layout){
-    exitButton=new QPushButton("退出全屏   Esc",window);
+    exitButton=new QPushButton(uiText("退出全屏   Esc"),window);
     exitButton->setWindowFlags(Qt::Tool|Qt::FramelessWindowHint|Qt::WindowDoesNotAcceptFocus|Qt::NoDropShadowWindowHint);
     exitButton->setAttribute(Qt::WA_TranslucentBackground);
     exitButton->setAttribute(Qt::WA_ShowWithoutActivating);
@@ -39,13 +40,13 @@ void Fullscreen::addButtons(QHBoxLayout *row){
         button->setObjectName("screenMode");
         button->setFixedHeight(34);
         button->setCursor(Qt::PointingHandCursor);
-        button->setToolTip(hint+"\n底部唤出控制栏，右侧唤出聊天，顶部中央或 Esc 退出");
+        button->setToolTip(hint+uiText("\n底部唤出控制栏，右侧唤出聊天，顶部中央或 Esc 退出"));
         row->addWidget(button);
         connect(button,&QPushButton::clicked,this,[this,key]{toggle(key);});
         return button;
     };
-    workArea=make("界面全屏","保留任务栏  F10",Qt::Key_F10);
-    desktop=make("软件全屏","覆盖任务栏  F11",Qt::Key_F11);
+    workArea=make(uiText("界面全屏"),uiText("保留任务栏  F10"),Qt::Key_F10);
+    desktop=make(uiText("软件全屏"),uiText("覆盖任务栏  F11"),Qt::Key_F11);
     setPlaying(false);
 }
 void Fullscreen::setPlaying(bool on){

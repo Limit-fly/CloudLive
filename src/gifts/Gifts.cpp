@@ -1,3 +1,5 @@
+#include "ui/Theme.h"
+#include "ui/Language.h"
 #include "browser/Scripts.h"
 #include "core/OperationLog.h"
 #include <QApplication>
@@ -28,13 +30,13 @@ public:
         p->setRenderHint(QPainter::Antialiasing);
         bool selected=o.state&QStyle::State_Selected;
         QRect r=o.rect.adjusted(3,1,-3,-2);
-        p->setBrush(QColor(selected?"#ffe8ec":o.state&QStyle::State_MouseOver?"#fff2f4":"#f7f8fb"));
-        p->setPen(selected?QPen(QColor("#fa5265")):QPen(Qt::NoPen));
+        p->setBrush(Theme::color(QColor(selected?"#ffe8ec":o.state&QStyle::State_MouseOver?"#fff2f4":"#f7f8fb")));
+        p->setPen(selected?QPen(Theme::color(QColor("#fa5265"))):QPen(Qt::NoPen));
         p->drawRoundedRect(r,12,12);
         auto pix=i.data(Qt::DecorationRole).value<QPixmap>();
         QRect picture(r.center().x()-21,r.y()+4,42,42);
         if(pix.isNull()){
-            p->setPen(QColor("#dc485d"));
+            p->setPen(Theme::color(QColor("#dc485d")));
             p->drawText(picture,Qt::AlignCenter,i.data().toString().left(2));
         }else{
             auto size=pix.size().scaled(picture.size(),Qt::KeepAspectRatio);
@@ -45,7 +47,7 @@ public:
         auto font=o.font;font.setPixelSize(13);p->setFont(font);
         p->setPen(QColor("#292934"));
         p->drawText(r.adjusted(2,46,-2,-21),Qt::AlignCenter,p->fontMetrics().elidedText(i.data().toString(),Qt::ElideRight,r.width()-5));
-        font.setPixelSize(11);p->setFont(font);p->setPen(QColor("#db354e"));
+        font.setPixelSize(11);p->setFont(font);p->setPen(Theme::color(QColor("#db354e")));
         p->drawText(r.adjusted(0,65,0,-3),Qt::AlignCenter,i.data(Qt::UserRole).toString());
         p->restore();
     }
@@ -60,8 +62,8 @@ Gifts::Gifts(){
     auto header=new QHBoxLayout;
     layout->addLayout(header);
     auto group=new QButtonGroup(this);
-    auto store=new QPushButton("直播间礼物");
-    bag=new QPushButton("我的背包");
+    auto store=new QPushButton(uiText("直播间礼物"));
+    bag=new QPushButton(uiText("我的背包"));
     for(auto b:{store,bag}){
         b->setObjectName("filter");
         b->setCheckable(true);
@@ -78,7 +80,7 @@ Gifts::Gifts(){
     balance->setTextFormat(Qt::PlainText);
     balance->setObjectName("wallet");
     header->addWidget(balance);
-    auto reload=new QPushButton("刷新");
+    auto reload=new QPushButton(uiText("刷新"));
     header->addWidget(reload);
     message=new QLabel;
     message->setTextFormat(Qt::PlainText);
@@ -101,7 +103,7 @@ Gifts::Gifts(){
     connect(list->horizontalScrollBar(),&QScrollBar::valueChanged,this,&Gifts::icons);
     connect(reload,&QPushButton::clicked,this,&Gifts::refresh);
     clickDelay.setSingleShot(true);
-    list->setToolTip("单击选择数量，双击直接赠送一个");
+    list->setToolTip(uiText("单击选择数量，双击直接赠送一个"));
     connect(list,&QListWidget::itemClicked,this,[this](QListWidgetItem *item){
         clickDelay.stop();
         if(sending||item!=list->currentItem())return;
@@ -199,7 +201,7 @@ void Gifts::poll(){
             const QString group=bag->isChecked()?"bag":"store";
             if(data.value(group)==result.value(group)&&!data.value(group).toArray().isEmpty()){
                 data=result;
-                balance->setText(sites[site].name+"  ·  "+data.value("balance").toString(timer.isActive()?"读取中…":"请登录后刷新"));
+                balance->setText(uiText(sites[site].name)+"  ·  "+data.value("balance").toString(timer.isActive()?uiText("读取中…"):uiText("请登录后刷新")));
                 selected();
                 return;
             }
@@ -218,8 +220,8 @@ void Gifts::poll(){
 }
 void Gifts::display(){
     if(!room)return;
-    const QString status=timer.isActive()?"读取中…":"请登录后刷新";
-    balance->setText(sites[site].name+"  ·  "+data.value("balance").toString(status));
+    const QString status=timer.isActive()?uiText("读取中…"):uiText("请登录后刷新");
+    balance->setText(uiText(sites[site].name)+"  ·  "+data.value("balance").toString(status));
     list->clear();
     const auto values=data.value(bag->isChecked()?"bag":"store");
     for(const auto &entry:values.toArray()){
@@ -230,11 +232,11 @@ void Gifts::display(){
         item->setData(Qt::UserRole,row.at(1).toString());
         item->setData(Qt::UserRole+1,row.at(2).toString());
         item->setData(Qt::UserRole+2,row.at(3).toString());
-        item->setToolTip(Qt::convertFromPlainText(name+"    "+row.at(1).toString()+"\n单击选数量，双击直接送 1 个"));
+        item->setToolTip(Qt::convertFromPlainText(name+"    "+row.at(1).toString()+uiText("\n单击选数量，双击直接送 1 个")));
     }
     selected();
     if(!list->count())message->setText(!bag->isChecked()?status:data.value("bagError").toBool()?
-        "背包读取失败，请检查登录后刷新":values.isArray()?"背包暂无礼物":status);
+        uiText("背包读取失败，请检查登录后刷新"):values.isArray()?uiText("背包暂无礼物"):status);
     icons();
     QTimer::singleShot(0,this,&Gifts::icons);
 }
@@ -287,15 +289,15 @@ double Gifts::amount(QString text,QString unit){
     return valid?v:-1;
 }
 void Gifts::selected(){
-    message->setText("单击选数量，双击直接送 1 个  ·  充值请前往官网");
+    message->setText(uiText("单击选数量，双击直接送 1 个  ·  充值请前往官网"));
     if(!room||list->selectedItems().isEmpty())return;
     auto item=list->selectedItems().first();
     const auto price=item->data(Qt::UserRole).toString();
     if(!bag->isChecked()){
         const auto unit=price.section(' ',-1);
         const double cost=amount(price,unit),wallet=amount(data.value("balance").toString(),unit);
-        if(cost<0||wallet<0){message->setText("无法核实价格或余额，请刷新");return;}
-        if(wallet<cost){message->setText("余额不足，请前往官网充值");return;}
+        if(cost<0||wallet<0){message->setText(uiText("无法核实价格或余额，请刷新"));return;}
+        if(wallet<cost){message->setText(uiText("余额不足，请前往官网充值"));return;}
     }
-    message->setText(item->text()+"  ·  "+price+"  ·  单击选数量，双击送 1 个");
+    message->setText(item->text()+"  ·  "+price+uiText("  ·  单击选数量，双击送 1 个"));
 }

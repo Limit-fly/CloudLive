@@ -1,3 +1,4 @@
+#include "ui/Language.h"
 #include "core/OperationLog.h"
 #include "Update.h"
 #include "Release.h"
@@ -44,7 +45,7 @@ class Updater final:public QObject {
         heading->setText(title);
         detail->setText(text);
         accept->setVisible(offer);
-        later->setText(offer?"稍后再说":busy?"取消下载":"知道了");
+        later->setText(offer?uiText("稍后再说"):busy?uiText("取消下载"):uiText("知道了"));
         progress->setVisible(busy);
         if(!busy)progressTimer.stop();
         box->adjustSize();
@@ -55,7 +56,7 @@ class Updater final:public QObject {
     }
     void setBusy(bool on){
         busy=on;manual->setEnabled(!on);
-        manual->setText(on?"正在检查更新…":"检查更新");
+        manual->setText(on?uiText("正在检查更新…"):uiText("检查更新"));
     }
     void startDownload(){
         if(busy||latest.version.isEmpty())return;
@@ -64,7 +65,7 @@ class Updater final:public QObject {
         progress->setRange(0,latest.size);
         progress->setValue(0);
         progressTimer.start(180);
-        show("正在下载 "+latest.version,"下载后将校验文件，验证通过后自动更新并重新启动。");
+        show(uiText("正在下载 ")+latest.version,uiText("下载后将校验文件，验证通过后自动更新并重新启动。"));
         auto task=new QFutureWatcher<QString>(this);
         connect(task,&QFutureWatcher<QString>::finished,this,[this,task,flag=cancel]{
             task->deleteLater();
@@ -72,7 +73,7 @@ class Updater final:public QObject {
             if(flag->cancelled.load()){discard(exe);return;}
             setBusy(false);
             if(exe.isEmpty()){
-                show("更新未完成","下载中断或文件校验失败。当前版本没有更改，请稍后重试。");return;
+                show(uiText("更新未完成"),uiText("下载中断或文件校验失败。当前版本没有更改，请稍后重试。"));return;
             }
             QSettings().sync();
             const QString target=QDir::toNativeSeparators(QCoreApplication::applicationDirPath());
@@ -80,7 +81,7 @@ class Updater final:public QObject {
                 installed()?"/CLOUDUPDATE=installed":"/CLOUDUPDATE=portable","/DIR="+target};
             if(!QProcess::startDetached(exe,args,QFileInfo(exe).absolutePath())){
                 discard(exe);
-                show("无法启动更新","请检查目录权限和安全软件设置，当前版本没有更改。");return;
+                show(uiText("无法启动更新"),uiText("请检查目录权限和安全软件设置，当前版本没有更改。"));return;
             }
             progressTimer.stop();
             box->accept();
@@ -90,10 +91,10 @@ class Updater final:public QObject {
     }
 public:
     Updater(QWidget *parent,QMenu *menu):QObject(parent),window(parent){
-        manual=menu->addAction("检查更新");
+        manual=menu->addAction(uiText("检查更新"));
         box=new QDialog(parent,Qt::Dialog|Qt::FramelessWindowHint|Qt::NoDropShadowWindowHint);
         box->setObjectName("updateBox");
-        box->setWindowTitle("云上直播 · 检查更新");
+        box->setWindowTitle(uiText("云上直播 · 检查更新"));
         box->setFixedWidth(420);
         auto col=new QVBoxLayout(box);
         col->setContentsMargins(25,23,25,21);col->setSpacing(14);
@@ -109,12 +110,12 @@ public:
         connect(&progressTimer,&QTimer::timeout,this,[this]{
             const int done=cancel->received.load();
             progress->setValue(done);
-            heading->setText(done>=latest.size?"正在校验文件…":QString("正在下载  v%1    %2%").arg(latest.version).arg(done*100LL/latest.size));
+            heading->setText(done>=latest.size?uiText("正在校验文件…"):QString(uiText("正在下载  v%1    %2%")).arg(latest.version).arg(done*100LL/latest.size));
         });
         auto buttons=new QHBoxLayout;
         buttons->addStretch();
-        later=new QPushButton("稍后再说");
-        accept=new QPushButton("立即更新");accept->setObjectName("accent");
+        later=new QPushButton(uiText("稍后再说"));
+        accept=new QPushButton(uiText("立即更新"));accept->setObjectName("accent");
         for(auto b:{later,accept}){
             b->setAutoDefault(false);b->setCursor(Qt::PointingHandCursor);
             b->setFixedSize(108,34);buttons->addWidget(b);
@@ -139,13 +140,13 @@ public:
             latest=task->result();
             OperationLog::write(!latest.error.isEmpty()?"update.failed":latest.version.isEmpty()?"update.current":"update.available");
             if(!latest.error.isEmpty()){
-                if(user)show("检查更新失败",latest.error);
+                if(user)show(uiText("检查更新失败"),latest.error);
             }else if(latest.version.isEmpty()){
-                if(user)show("已是最新版本",QString("云上直播  v%1").arg(CLOUDLIVE_VERSION));
+                if(user)show(uiText("已是最新版本"),QString(uiText("云上直播  v%1")).arg(CLOUDLIVE_VERSION));
             }else{
-                show("发现新版本  v"+latest.version,
-                     QString("当前版本 v%1  ·  %2  ·  %3 MB\n\n更新将暂停播放并重启，保留登录数据、观看历史及设置。请先保存未发送的消息。")
-                     .arg(CLOUDLIVE_VERSION,installed()?"安装版":"绿色版").arg(latest.size/1048576.0,0,'f',1),true);
+                show(uiText("发现新版本  v")+latest.version,
+                     QString(uiText("当前版本 v%1  ·  %2  ·  %3 MB\n\n更新将暂停播放并重启，保留登录数据、观看历史及设置。请先保存未发送的消息。"))
+                     .arg(CLOUDLIVE_VERSION,installed()?uiText("安装版"):uiText("绿色版")).arg(latest.size/1048576.0,0,'f',1),true);
             }
         });
         task->setFuture(QtConcurrent::run(check,cancel));

@@ -1,4 +1,6 @@
+#include "ui/Theme.h"
 #pragma once
+#include "Language.h"
 #include <QPushButton>
 #include <QPainter>
 #include <QToolButton>
@@ -54,7 +56,7 @@ inline QIcon headerIcon(Symbol symbol,QColor color=QColor("#666b7b")){
 
 inline QToolButton *accountChevron(QPushButton *button,QMenu *menu){
     button->setObjectName("accountPill");
-    button->setIcon(headerIcon(Symbol::Account,QColor("#de334a")));
+    button->setIcon(headerIcon(Symbol::Account,Theme::color(QColor("#de334a"))));
     button->setFixedHeight(36);
     auto row=new QHBoxLayout(button);
     row->setContentsMargins(0,0,4,0);
@@ -63,8 +65,8 @@ inline QToolButton *accountChevron(QPushButton *button,QMenu *menu){
     arrow->setIcon(headerIcon(Symbol::Down));
     arrow->setFixedSize(28,28);
     arrow->setCursor(Qt::PointingHandCursor);
-    arrow->setAccessibleName("账号菜单");
-    arrow->setToolTip("管理当前平台账号");
+    arrow->setAccessibleName(uiText("账号菜单"));
+    arrow->setToolTip(uiText("管理当前平台账号"));
     row->addStretch();row->addWidget(arrow);
     menu->setWindowFlag(Qt::FramelessWindowHint);
     menu->setWindowFlag(Qt::NoDropShadowWindowHint);
@@ -73,4 +75,3 @@ inline QToolButton *accountChevron(QPushButton *button,QMenu *menu){
     QObject::connect(menu,&QMenu::aboutToHide,arrow,[arrow]{arrow->setIcon(headerIcon(Symbol::Down));});
     return arrow;
 }
-
