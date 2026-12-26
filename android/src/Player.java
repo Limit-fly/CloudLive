@@ -193,7 +193,8 @@ final class Player {
         for(int i=0;i<rows.length();i++){
             JSONArray row=rows.getJSONArray(i),parts=row.getJSONArray(2);
             if(i>0)text.append("\n");
-            if(!row.optString(0).isEmpty())text.append(row.optString(0)+"  ",new ForegroundColorSpan(MUTED),33);
+            String nick=row.optString(0).trim().replaceFirst("[：:]+$","").trim();
+            if(!nick.isEmpty())text.append(nick+"：",new ForegroundColorSpan(MUTED),33);
             for(int j=0;j<parts.length();j++){
                 JSONArray p=parts.getJSONArray(j);String color=p.optString(1);
                 text.append(p.optString(0),new ForegroundColorSpan(color.matches("#[0-9a-fA-F]{6}")?Color.parseColor(color):INK),33);

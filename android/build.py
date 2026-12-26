@@ -18,6 +18,7 @@ def build(d):
     assets=d/'assets'
     assets.mkdir()
     shutil.copy(base/'advance.js',assets)
+    shutil.copy(base/'gameSearch.js',assets)
     import json
     strings=json.loads((root/'resources/en.json').read_text(encoding='utf8'))
     strings.update(json.loads((base/'en.json').read_text(encoding='utf8')))

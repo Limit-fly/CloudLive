@@ -14,6 +14,17 @@ enum Site {
     final String name,key,host;
     final String[] groups;
     final int icon;
+    private final java.util.List<Category> extra=new java.util.ArrayList<>();
+    int indexOf(Category category){
+        for(int i=0;i<groups.length;i++)if(groups[i].split(":",2)[1].equals(category.id))return i;
+        for(int i=0;i<extra.size();i++)if(extra.get(i).id.equals(category.id))return groups.length+i;
+        extra.add(category);return groups.length+extra.size()-1;
+    }
+    Category category(int index){
+        if(index>=groups.length)return extra.get(index-groups.length);
+        String[] pair=groups[index].split(":",2);
+        return new Category(pair[1],pair[0],"常用");
+    }
     Site(String n,String k,String h,int i,String g){name=n;key=k;host=h;icon=i;groups=g.split(" ");}
     String label(){return Ui.tr(name);}
     String home(){return "https://"+host+"/";}
@@ -29,7 +40,7 @@ enum Site {
             if(this==Y)return home()+"search/?kw="+q;
             return "https://www.douyin.com/search/"+q+"?type=live";
         }
-        String id=groups[tab].split(":")[1];
+        String id=category(tab).id;
         if(this==B)return tab==0?"https://api.live.bilibili.com/room/v1/room/get_user_recommend?page="+page+"&page_size=36":home()+"p/eden/area-tags?parentAreaId="+id;
         if(this==Y)return home()+"gapi/rkc/directory/mixList/"+id+"/"+page;
         return home()+"categorynew/4_"+id;

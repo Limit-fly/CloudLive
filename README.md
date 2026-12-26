@@ -2,7 +2,7 @@
 
 云上直播支持哔哩哔哩、斗鱼和抖音，可单平台观看，也可将三个房间放在同一页独立控制。非平台官方客户端。
 
-**Android**　[下载 APK](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.1/CloudLive-Android.apk) · [手机版使用说明与源码](android/README.md) · [Android 发布记录](https://github.com/Limit-fly/CloudLive/releases/tag/android-v1.2.1)
+**Android**　[下载 APK](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.2/CloudLive-Android.apk) · [手机版使用说明与源码](android/README.md) · [Android 发布记录](https://github.com/Limit-fly/CloudLive/releases/tag/android-v1.2.2)
 
 ## Windows 版
 

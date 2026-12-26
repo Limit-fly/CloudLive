@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     final Map<Site,Integer> selected=new EnumMap<>(Site.class);
     final Map<Site,String> names=new EnumMap<>(Site.class);
     Updates updates;
+    final Map<Site,List<Category>> categories=new EnumMap<>(Site.class);
     Directory directory;
     AccountPanel accountPanel;
 
@@ -144,6 +145,9 @@ public final class MainActivity extends Activity {
         }));
         box.addView(u.pill(Ui.tr("关闭"),false,d::dismiss));
     }
+    void openCategory(int index){
+        query="";group=index;firstPages.remove(site.directory(index,query));render();
+    }
     void browse(){
         if(query.isEmpty())selected.put(site,group);
         LinearLayout row=u.box(false);row.setBackgroundColor(WHITE);row.setPadding(u.dp(12),u.dp(4),u.dp(8),u.dp(4));u.spacing(row,6);
@@ -170,16 +174,19 @@ public final class MainActivity extends Activity {
             body.addView(u.pill(Ui.tr("确认清空"),true,()->{prefs.edit().remove("recent"+site.key).apply();d.dismiss();render();}));
             body.addView(u.pill(Ui.tr("取消"),false,d::dismiss));
         }));
+        groups.addView(u.pill(Ui.tr("全部分类"),false,()->new CategoryPicker(this)));
+        boolean extra=group>=site.groups.length&&query.isEmpty();
+        if(extra)groups.addView(u.pill(Ui.tr(site.category(group).name),true,()->openCategory(group)));
         for(int i=0;i<site.groups.length;i++){
             final int index=i;
             groups.addView(u.pill(Ui.tr(site.groups[i].split(":")[0]),group==i&&query.isEmpty(),()->{
-                query="";group=index;firstPages.remove(site.directory(index,query));render();
+                openCategory(index);
             }));
         }
         HorizontalScrollView rail=u.rail(groups);
         root.addView(rail,-1,u.dp(46));
         if(group>=0&&query.isEmpty()){
-            View active=groups.getChildAt(group+2);
+            View active=groups.getChildAt(extra?3:group+3);
             rail.post(()->rail.scrollTo(Math.max(0,active.getRight()+u.dp(12)-rail.getWidth()),0));
         }
         FrameLayout pane=new FrameLayout(this);root.addView(pane,fill());
