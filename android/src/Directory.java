@@ -154,6 +154,7 @@ final class Directory {
         if(rooms.isEmpty()){status.setText(Ui.tr("还没有观看记录"));return;}
         status.setVisibility(View.GONE);
         grid.setOnItemClickListener((p,v,i,id)->{
+            if(closed||app.directory!=this)return;
             Room r=rooms.get(i);
             if(r.id.isEmpty())Toast.makeText(app,Ui.tr("暂无可进入的直播间"),Toast.LENGTH_SHORT).show();
             else app.choose(r);

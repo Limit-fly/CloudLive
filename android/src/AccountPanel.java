@@ -21,7 +21,7 @@ final class AccountPanel {
     int ticks,scans;
     AccountPanel(MainActivity a){
         app=a;site=a.site;u=a.u;
-        Dialog d=dialog=new Dialog(a);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        Dialog d=dialog=new LiveDialog(a);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel=u.box(true);panel.setBackground(u.bg(WHITE,20));panel.setClipToOutline(true);
         panel.setPadding(u.dp(12),u.dp(10),u.dp(12),u.dp(10));
         LinearLayout top=u.box(false);

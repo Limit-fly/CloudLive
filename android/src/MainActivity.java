@@ -39,7 +39,18 @@ public final class MainActivity extends Activity {
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
             return in;
         });
+        if(b!=null)PlaybackState.restore(this,b.getBundle("playback"));
         setContentView(root);render();updates=new Updates(this);updates.check(false);
+    }
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        out.putBundle("playback",PlaybackState.save(this));
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        return LiveDialog.controller(event)||super.dispatchKeyEvent(event);
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event){
+        return LiveDialog.controller(event)||super.dispatchGenericMotionEvent(event);
     }
     boolean wide(){return getResources().getConfiguration().orientation==2;}
     void hideKeyboard(){
@@ -57,6 +68,7 @@ public final class MainActivity extends Activity {
         group=selected.getOrDefault(site,-2);query="";render();
     }
     void choose(Room r){
+        if(stopped||multi||r.site!=site)return;
         hideKeyboard();current.put(site,r);included.add(site);
         if(picking){picking=false;multi=true;}
         render();

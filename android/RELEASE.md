@@ -1,12 +1,20 @@
-## 云上直播 Android v1.2.6
+## 云上直播 Android v1.2.7
 
-### 抖音主播会员
+### 直播间和弹窗
 
-- 支持从已开通会员的入口打开详情，显示会员状态、剩余天数和抖音提供的到期日期。
-- 分开显示支付结果和会员生效状态。确认开通或续费后自动返回同一主播的会员详情，重新读取有效期。
-- 修复长时间等待付款时可能漏掉回执的问题，避免将已过期天数增长误判为成功续费。
-- 关闭付款面板不会自动重新下单。若已付款但会员尚未生效，请核对抖音订单和会员页，勿重复支付。
+- 修复 Android 重建界面后跳回 B 站的问题。现在会恢复原平台、各平台的直播间和多屏勾选。正常退出后重新启动仍默认进入 B 站关注页。
+- 切换平台或换房后，旧列表的延迟点击不会再打开错误的房间。
+- 主界面和弹窗忽略手柄按键和摇杆输入，避免误切平台或误关窗口。触屏、鼠标和键盘仍可使用。
+- 修复多屏同看时抖音礼物列表偶尔为空的问题。首次加载仍可能需要等待片刻。
+
+界面重建后不会自动重新打开会员、送礼或付款窗口。若之前已提交订单，请先核对平台记录，避免重复支付。
+
+### 测试范围
+
+已在雷电模拟器上测试 B 站、斗鱼和抖音的换房、重复打开会员和礼物面板、单屏与多屏切换，以及系统重建界面后的房间恢复。测试未提交赠送或付款操作。
 
 ### 升级
 
-[下载 Android 安装包](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.6/CloudLive-Android.apk) 直接覆盖安装，保留登录、历史和偏好。请勿先卸载。[SHA256 校验文件](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.6/Android-SHA256SUMS.txt)
+可在应用内打开「设置 → 软件更新 → 检查更新」，或[下载 Android 安装包](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.7/CloudLive-Android.apk)直接覆盖安装。请勿先卸载，以保留登录、观看历史和偏好设置。
+
+[SHA-256 校验文件](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.7/Android-SHA256SUMS.txt) · [本版源码](https://github.com/Limit-fly/CloudLive/tree/android-v1.2.7/android)

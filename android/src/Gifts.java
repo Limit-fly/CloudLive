@@ -26,7 +26,7 @@ final class Gifts {
     String path;
     Gifts(Player player){
         p=player;u=p.u;
-        dialog=new Dialog(p.app);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog=new LiveDialog(p.app);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout body=u.box(true);body.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(8));body.setBackground(u.bg(WHITE,20));
         tabs=u.box(false);u.spacing(tabs,8);tabs.setGravity(Gravity.CENTER);body.addView(tabs,-1,u.dp(36));
         balance=u.label("",14,INK);body.addView(balance,-1,u.dp(28));

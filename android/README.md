@@ -1,6 +1,6 @@
 # 云上直播 Android
 
-[下载 APK](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.6/CloudLive-Android.apk) · [功能与测试范围](RELEASE.md)
+[下载 v1.2.7 APK](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.7/CloudLive-Android.apk) · [更新说明与测试范围](RELEASE.md) · [SHA-256 校验文件](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.7/Android-SHA256SUMS.txt)
 
 ## 使用
 
@@ -10,11 +10,17 @@
 
 点「登录」打开应用内的扫码面板，扫码后点「完成」刷新昵称。若二维码过期可重新加载。点「其他方式」可使用平台提供的认证控件。验证码和安全验证由平台处理。应用沿用系统 WebView 中的站点会话。应用不要求输入桌面端凭据，不导入电脑账号。应用保留最近每个平台 50 条观看记录，进入「历史」后可点「清空历史」。清除应用存储会一并删除会话、历史和偏好。
 
-## Android 1.2.3 本地更新
+## Android v1.2.7 更新
+
+系统重建界面时会恢复正在看的平台、各平台房间和多屏勾选。正常退出后重新启动仍从默认关注页进入。为避免重复操作，会员、送礼和付款窗口不会自动重开。如果已提交过订单，请先核实平台记录。
+
+修复多屏同看时抖音礼物列表偶尔为空的问题。云上直播内忽略手柄按键和摇杆输入，避免在模拟器里误切平台或误关弹窗。仍可使用触屏、鼠标和键盘。
+
+## 关注与主播会员
 
 进入房间后，可在下方工具栏关注主播或确认取消关注。粉丝团（B 站为粉丝勋章）单独打开，可能需要付费。抖音会员如果提示先关注，请关注后重新打开。确认续费可能直接扣款。平台要求扫码补差价时，请在会员窗口内核对抖音显示的金额和套餐。支付回执与会员生效分别显示，确认生效后自动返回会员详情并刷新有效期。关闭付款面板不代表订单已取消，未收到明确结果时请先核对订单。
 
-## Android 1.2.6 功能
+## 分类、聊天与观看记录
 
 点「历史」旁边的「全部分类」查看平台目录。输入分类名称、所属分区或对应的英文译名即时筛选，点选分类后直接进入直播列表，点「刷新」重新读取目录。B 站列出主分区和子分区，斗鱼优先显示有主播开播的分类。抖音先展示频道和热门游戏，输入分类关键词后还会将关键词发送给抖音网页的游戏搜索，查询更多游戏。目录与结果会随平台变化。同步失败时仍可浏览上次加载的分类或常用分类。
 
@@ -37,7 +43,7 @@
 
 首次构建在当前 Windows 用户目录的 .android/CloudLive 中生成专属签名文件。密码由 Windows DPAPI 保护。发布者应妥善备份密钥和可恢复的密码，不要提交到仓库。后续覆盖更新须使用同一签名并提高 AndroidManifest.xml 的 versionCode。
 
-- MainActivity 管理平台、选房、多屏组合和前后台生命周期。
+- MainActivity 管理平台、选房、多屏组合和前后台生命周期。PlaybackState 在界面重建时恢复观看状态，LiveDialog 和主界面共用手柄输入过滤规则。
 - Site、Directory 和 Room 管理站点入口、卡片解析和本机历史。
 - Web 限制顶层导航到站点 HTTPS 域名，播放器只通过 evaluateJavascript 调用共用脚本。
 - Gifts 和 GiftOrder 处理礼物展示与单笔订单，Membership 加载官方套餐。Updates、ReleasePolicy 和 UpdateFile 负责版本筛选、校验和授权安装。

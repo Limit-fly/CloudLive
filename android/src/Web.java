@@ -40,6 +40,12 @@ final class Web extends WebView {
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(!dead&&cover!=null)cover.run();
             }
+            @Override public void onPageCommitVisible(WebView v,String url){
+                // gifts.js looks up the room's own request in resource timings.
+                // In multiview Douyin can load its gift list after the default 250 entries.
+                if(!dead&&site==Site.D&&ready!=null&&site.host.equals(Uri.parse(url).getHost()))
+                    js("performance.setResourceTimingBufferSize(1500)",null);
+            }
             @Override public void onPageFinished(WebView v,String url){
                 if(!dead&&site.allows(Uri.parse(url))&&ready!=null)ready.run();
             }

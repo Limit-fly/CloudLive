@@ -24,7 +24,7 @@ final class Membership {
         active=path.isEmpty()?room.id:path.replaceAll("[^0-9]","");
         MainActivity app=p.app;
         Ui u=p.u;
-        Dialog d=dialog=new Dialog(app);
+        Dialog d=dialog=new LiveDialog(app);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout root=u.box(true);root.setBackground(u.bg(WHITE,18));root.setClipToOutline(true);
         LinearLayout top=u.box(false);

@@ -109,7 +109,7 @@ final class Ui {
         scroll.addView(row);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);return scroll;
     }
     Dialog dialog(String title,LinearLayout body){
-        Dialog d=new Dialog(c);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        Dialog d=new LiveDialog(c);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         body.setBackground(bg(WHITE,20));body.setPadding(dp(18),dp(18),dp(18),dp(16));
         TextView h=label(title,18,INK);h.setTypeface(Typeface.DEFAULT_BOLD);body.addView(h,-1,dp(40));
         ScrollView scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.addView(body);

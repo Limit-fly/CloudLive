@@ -27,7 +27,7 @@ final class CategoryPicker extends BaseAdapter {
 
     CategoryPicker(MainActivity app){
         this.app=app;site=app.site;u=app.u;
-        dialog=new Dialog(app);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog=new LiveDialog(app);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel=u.box(true),header=u.box(false),search=u.box(false);
         panel.setBackground(u.bg(WHITE,20));
         int pad=u.dp(14);
