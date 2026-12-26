@@ -41,6 +41,7 @@ final class Updates {
     }
     private boolean valid(){return !app.isDestroyed()&&!app.isFinishing()&&!app.stopped;}
     private void note(String msg){if(valid())Toast.makeText(app,msg,Toast.LENGTH_LONG).show();}
+    String currentVersion(){return installed.versionName;}
     void check(boolean manual){
         if(busy){if(manual)note(Ui.tr("正在检查或下载更新"));return;}
         busy=true;

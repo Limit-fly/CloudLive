@@ -19,10 +19,10 @@ final class Directory {
     final FrameLayout pane;
     final Site site;
     final ExecutorService workers=Executors.newFixedThreadPool(4);
-    final LruCache<String,Bitmap> covers=new LruCache<>(20);
+    final LruCache<String,Bitmap> covers=new LruCache<>(36);
     Web reader,identity;
-    boolean closed;
-    int tries;
+    volatile boolean closed;
+
     Directory(MainActivity a,FrameLayout p,Site s){
         app=a;u=a.u;pane=p;site=s;
         grid=new GridView(a);grid.setNumColumns(a.wide()?4:2);
@@ -39,38 +39,7 @@ final class Directory {
     void load(int group,String search){
         if(group==-2){follow();return;}
         if(group<0){show(Room.history(app.prefs,site));return;}
-        String url=site.directory(group,search);
-        String key=url;
-        List<Room> cached=app.catalogs.get(key);
-        if(cached!=null){show(cached);return;}
-        boolean json=search.isEmpty()&&(site==Site.Y||site==Site.B&&group==0);
-        reader=new Web(app,site,false);
-        reader.getSettings().setMediaPlaybackRequiresUserGesture(true);
-        reader.setClickable(false);reader.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        pane.addView(reader,0,new FrameLayout.LayoutParams(u.dp(1100),u.dp(800)));
-        String module=search.isEmpty()?"catalog":"search";
-        String extract=json?"document.body?.innerText":reader.script(module).replace("CLOUD_PLATFORM_ADAPTER",reader.script(site.key+"-"+module));
-        reader.loadUrl(url);
-        pane.postDelayed(new Runnable(){
-            public void run(){
-                if(closed||reader.dead)return;
-                if(++tries>32){error();return;}
-                reader.js(extract,raw->{
-                    List<Room> items=Collections.emptyList();
-                    try{
-                        String data=Web.decode(raw);
-                        items=Room.list(site,json?site.parse(data):new JSONArray(data));
-                    }catch(Exception ignored){}
-                    if(items.size()>=4||!items.isEmpty()&&tries>7){
-                        app.catalogs.put(key,items);show(items);reader.dispose();
-                    }else pane.postDelayed(this,550);
-                });
-            }
-        },850);
-        pane.postDelayed(()->{if(!closed&&!reader.dead)error();},23000);
-    }
-    void error(){
-        reader.dispose();status.setText(Ui.tr("没有获取到直播间，点此重试\n也可登录平台或直接搜索房间号"));
+        new CatalogPager(this,group,search).start();
     }
     void identify(TextView account){
         identity=identify(app,site,pane,()->account.setText(app.names.getOrDefault(site,Ui.tr("登录"))));
@@ -219,14 +188,28 @@ final class Directory {
         Bitmap hit=covers.get(url);
         if(hit!=null){set(image,hit);return;}
         if(closed)return;
+        image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewDetachedFromWindow(View v){}
+            public void onViewAttachedToWindow(View v){
+                v.removeOnAttachStateChangeListener(this);
+                if(!closed)v.postDelayed(()->{
+                    if(!closed&&v.isAttachedToWindow())download(image,url);
+                },65);
+            }
+        });
+    }
+    void download(ImageView image,String url){
+        Bitmap hit=covers.get(url);
+        if(hit!=null){set(image,hit);return;}
         workers.execute(()->{
+            if(closed)return;
             HttpURLConnection c=null;
             try{
                 c=(HttpURLConnection)new URL(url).openConnection();
                 c.setRequestProperty("User-Agent",Web.UA);c.setRequestProperty("Referer",site.home());
                 c.setReadTimeout(6500);c.setConnectTimeout(5500);
                 try(InputStream in=c.getInputStream()){
-                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=1;
+                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=2;
                     Bitmap pic=BitmapFactory.decodeStream(in,null,opts);
                     if(pic!=null)app.runOnUiThread(()->{if(!closed){covers.put(url,pic);set(image,pic);}});
                 }

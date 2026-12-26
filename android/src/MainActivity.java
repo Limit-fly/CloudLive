@@ -17,8 +17,8 @@ public final class MainActivity extends Activity {
     LinearLayout root;
     final Map<Site,Room> current=new EnumMap<>(Site.class);
     final Set<Site> included=EnumSet.noneOf(Site.class);
-    final Map<String,List<Room>> catalogs=new LinkedHashMap<String,List<Room>>(){
-        protected boolean removeEldestEntry(Map.Entry<String,List<Room>> item){return size()>12;}
+    final LinkedHashMap<String,List<Room>> firstPages=new LinkedHashMap<String,List<Room>>(){
+        protected boolean removeEldestEntry(Map.Entry<String,List<Room>> entry){return size()>8;}
     };
     final List<Player> players=new ArrayList<>();
     Site site=Site.B;
@@ -76,11 +76,23 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(full?View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         {
             LinearLayout tabs=u.box(false);tabs.setBackgroundColor(WHITE);
-            boolean compact=getResources().getDisplayMetrics().widthPixels<u.dp(540);
+            boolean compact=getResources().getDisplayMetrics().widthPixels<u.dp(612);
             tabs.setGravity(Gravity.CENTER);tabs.setPadding(u.dp(8),u.dp(4),u.dp(8),u.dp(4));u.spacing(tabs,compact?4:10);
             for(Site s:Site.values())u.platformTab(tabs,s,!multi&&site==s,compact,()->tab(s));
             u.platformTab(tabs,null,multi,compact,()->tab(null));
-            root.addView(tabs,-1,u.dp(compact?56:44));
+            FrameLayout header=new FrameLayout(this);header.setBackgroundColor(WHITE);
+            int side=u.dp(compact?44:84);
+            FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(-1,-1);
+            layout.rightMargin=side;
+            if(getResources().getDisplayMetrics().widthPixels>=u.dp(720))layout.leftMargin=side;
+            header.addView(tabs,layout);
+            TextView settings=u.pill(compact?"⚙":Ui.tr("设置"),false,()->Preferences.open(this));
+            settings.setTextSize(compact?21:14);
+            settings.setContentDescription(Ui.tr("设置"));
+            settings.setPadding(0,0,0,0);
+            FrameLayout.LayoutParams edge=new FrameLayout.LayoutParams(side-u.dp(6),u.dp(36),Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+            edge.rightMargin=u.dp(5);header.addView(settings,edge);
+            root.addView(header,-1,u.dp(compact?56:44));
         }
         if(!multi&&!current.containsKey(site)){browse();return;}
         if(multi){
@@ -114,7 +126,7 @@ public final class MainActivity extends Activity {
         }
     }
     void refreshAccount(){
-        names.remove(site);catalogs.clear();render();
+        names.remove(site);firstPages.clear();render();
         if(!multi&&!players.isEmpty()){
             Player player=players.get(0);
             player.identity=Directory.identify(this,site,player.picture,player::tools);
@@ -152,8 +164,6 @@ public final class MainActivity extends Activity {
         root.addView(row,-1,u.dp(42));
         LinearLayout groups=u.box(false);groups.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(4));
         groups.addView(u.pill(Ui.tr("关注"),group==-2,()->{query="";group=-2;render();}));
-        groups.addView(u.pill(Ui.tr("设置"),false,()->new Preferences(this)));
-        groups.addView(u.pill(Ui.tr("更新"),false,()->updates.check(true)));
         groups.addView(u.pill(group==-1?Ui.tr("清空历史"):Ui.tr("历史"),group==-1,()->{
             if(group!=-1){query="";group=-1;render();return;}
             LinearLayout body=u.box(true);Dialog d=u.dialog(Ui.tr("清空")+site.label()+Ui.tr("观看记录？"),body);
@@ -163,10 +173,15 @@ public final class MainActivity extends Activity {
         for(int i=0;i<site.groups.length;i++){
             final int index=i;
             groups.addView(u.pill(Ui.tr(site.groups[i].split(":")[0]),group==i&&query.isEmpty(),()->{
-                query="";group=index;catalogs.remove(site.directory(group,query));render();
+                query="";group=index;firstPages.remove(site.directory(index,query));render();
             }));
         }
-        root.addView(u.rail(groups),-1,u.dp(46));
+        HorizontalScrollView rail=u.rail(groups);
+        root.addView(rail,-1,u.dp(46));
+        if(group>=0&&query.isEmpty()){
+            View active=groups.getChildAt(group+2);
+            rail.post(()->rail.scrollTo(Math.max(0,active.getRight()+u.dp(12)-rail.getWidth()),0));
+        }
         FrameLayout pane=new FrameLayout(this);root.addView(pane,fill());
         directory=new Directory(this,pane,site);directory.load(group,query);directory.identify(account);
     }

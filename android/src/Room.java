@@ -15,7 +15,7 @@ final class Room {
     static List<Room> list(Site site,JSONArray rows){
         ArrayList<Room> result=new ArrayList<>();
         HashSet<String> seen=new HashSet<>();
-        for(int i=0;i<rows.length()&&result.size()<60;i++){
+        for(int i=0;i<rows.length();i++){
             JSONObject o=rows.optJSONObject(i);
             if(o==null)continue;
             String id=o.optString("id");

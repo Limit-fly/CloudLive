@@ -83,7 +83,7 @@ final class Ui {
         }
         icon.setBounds(0,0,size,size);
         if(compact){
-            button.setTextSize(12);
+            button.setTextSize(c.getResources().getDisplayMetrics().widthPixels<dp(370)?10:12);
             button.setCompoundDrawablePadding(dp(3));
             button.setCompoundDrawables(null,icon,null,null);
             button.setPadding(0,dp(5),0,dp(5));
@@ -93,7 +93,7 @@ final class Ui {
             label.setSpan(new android.text.style.ImageSpan(bgSpace(8)),1,2,33);
             button.setText(label);
         }
-        tabs.addView(button,tabWidth(4,46));
+        tabs.addView(button,tabWidth(4,214));
     }
     LinearLayout.LayoutParams tabWidth(int count,int reserved){
         int available=c.getResources().getDisplayMetrics().widthPixels-dp(reserved);
