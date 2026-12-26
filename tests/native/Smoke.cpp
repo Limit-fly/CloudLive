@@ -3,6 +3,7 @@
 #include <QRegularExpression>
 #include <QApplication>
 #include <QFile>
+#include <memory>
 #include <QDateTime>
 #include <QTextStream>
 #include <QSlider>
@@ -71,6 +72,52 @@ void runSmoke(Catalog *cat,Room **rooms,std::function<void(int)> select,std::fun
     bool single=false;
     int site=qEnvironmentVariableIntValue("CLOUDLIVE_TEST_QUALITY",&single);
     const bool webChatCheck=qApp->arguments().contains("--webchat-check");
+    if(webChatCheck&&qEnvironmentVariableIsSet("CLOUDLIVE_TEST_DOUYIN_FOLD")){
+        select(2);
+        QTimer::singleShot(7000,[=]{
+            auto id=qEnvironmentVariable("CLOUDLIVE_TEST_ROOM_2");
+            if(QRegularExpression("^[0-9]{2,20}$").match(id).hasMatch())
+                cat->picked(Channel{id,"直播间回归测试",{},{}});
+            else cat->tiles[0]->click();
+        });
+        // Exercise the actual icon, including hits on the SVG path, without typing or sending.
+        auto passed=std::make_shared<int>(0);
+        for(int n=0;n<6;++n)QTimer::singleShot(15500+n*2400,Qt::PreciseTimer,qApp,[=]{
+            const bool fold=n%2==0;
+            const QString script=fold?R"JS((()=>{
+                const p=document.querySelector('#chatroom[data-cloud-chat]');
+                const icon=p?.querySelector('svg path[d^="M12 17.75H4"]');
+                if(!icon||!p.querySelector('[contenteditable=true]'))return;
+                window.cloudTestEditor=p.querySelector('[contenteditable=true]');
+                icon.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
+            })())JS":R"JS((()=>{const r=document.querySelector('#cloud-chat-reopen')?.getBoundingClientRect();
+                if(r){const b=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);if(b?.id==='cloud-chat-reopen')b.click();}
+            })())JS";
+            rooms[2]->web->runJavaScript(script);
+            QTimer::singleShot(1750,[=]{
+                rooms[2]->web->runJavaScript(R"JS((()=>{
+                    const p=document.querySelector('#chatroom[data-cloud-chat]');
+                    const handle=document.querySelector('#cloud-chat-reopen'),r=handle?.getBoundingClientRect();
+                    const hit=r&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===handle;
+                    const e=p?.querySelector('[contenteditable=true]');
+                    if(!e||e!==window.cloudTestEditor||p.innerText.includes("已退出直播间"))return 'editor lost';
+                    if(p.hasAttribute('data-cloud-below'))return hit?'hidden':'no handle';
+                    const plane=[...p.querySelectorAll('i')].find(i=>getComputedStyle(i).maskImage.includes('8RiEQiT8QveawuGqN2pYw'));
+                    if(plane&&(getComputedStyle(plane).visibility!=='hidden'||getComputedStyle(plane).pointerEvents!=='none'))return 'plane visible';
+                    const send=p.querySelector('#chatInput .webcast-chatroom___send-btn,#chatInput [data-e2e=chat-send],#chatInput button[type=submit]');
+                    if(!send||!send.getBoundingClientRect().width||getComputedStyle(send).visibility==='hidden')return 'send missing';
+                    e.focus({preventScroll:true});
+                    return !handle&&e===document.activeElement&&e.getBoundingClientRect().width>0?'shown':'not editable';
+                })())JS",[=](QVariant result){
+                    bool ok=chat->isChecked()!=fold&&result.toString()==(fold?"hidden":"shown");
+                    if(ok)++*passed;
+                    logResult(QString("douyin-fold %1 %2 ok=%3").arg(n).arg(result.toString()).arg(ok));
+                });
+            });
+        });
+        QTimer::singleShot(31500,[=]{qApp->exit(*passed==6?0:83);});
+        return;
+    }
     if(!webChatCheck&&single&&site>=0&&site<3){
         select(site);
         auto q=chat->window()->findChild<QComboBox*>("quality");

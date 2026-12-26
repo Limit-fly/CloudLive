@@ -494,10 +494,10 @@ int main(int argc,char **argv){
             if(!strip->chat->isChecked())strip->chat->click();
             stage->chats[i]->compose();
         });
-        stage->rooms[i]->chatCollapsed=[&,i]{
+        stage->rooms[i]->chatVisibilityRequested=[&,i](bool visible){
             if(picker>=0)return;
-            if(stage->immersive){fullscreen.closeChat(i);return;}
-            if(tab!=3&&lead==i&&chat->isChecked())chat->click();
+            if(stage->immersive){if(!visible)fullscreen.closeChat(i);return;}
+            if(tab!=3&&lead==i&&chat->isChecked()!=visible)chat->click();
         };
     }
     auto menu=new QMenu(&window);

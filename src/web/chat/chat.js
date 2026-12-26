@@ -1,9 +1,11 @@
 (()=>{
  if(window.cloudChat)return;
  let enabled=false, below=false, panel=null,collapsed=false;
+ let folded=false,reopen=false,handle=null;
+ const douyin=location.hostname==="live.douyin.com";
  const style=document.createElement("style");
  style.textContent=`
- html.cloud-watch body *:not(#cloud-chat-overlay):not(#cloud-comments):not(#cloud-comments *):not([data-cloud-video]):not([data-cloud-picture]):not([data-cloud-picture] *):not([data-cloud-chat]):not([data-cloud-chat] *){visibility:hidden!important}
+ html.cloud-watch body *:not(#cloud-chat-reopen):not(#cloud-chat-overlay):not(#cloud-comments):not(#cloud-comments *):not([data-cloud-video]):not([data-cloud-picture]):not([data-cloud-picture] *):not([data-cloud-chat]):not([data-cloud-chat] *){visibility:hidden!important}
  html.cloud-watch #cloud-chat-overlay[data-cloud-layer]{
    position:fixed!important;inset:0 0 auto auto!important;box-sizing:border-box!important;
    display:flex!important;flex-direction:column!important;gap:8px!important;
@@ -48,10 +50,24 @@
  }
  [data-cloud-chat] #chat-history-list {overflow-y:auto!important}
  [data-cloud-chat] .TaskEntryPanel-container {display:none!important}
+ #chatroom[data-cloud-chat] [data-cloud-share-icon]{
+   visibility:hidden!important;pointer-events:none!important;
+ }
  [data-cloud-chat]#chatroom{background:#1d1e25!important;color:white}
+ html.cloud-watch body button#cloud-chat-reopen[data-cloud-layer]{
+   all:initial!important;position:fixed!important;inset:10px 8px auto auto!important;
+   display:grid!important;place-items:center!important;visibility:visible!important;
+   pointer-events:auto!important;cursor:pointer!important;z-index:2147483647!important;
+   width:36px!important;height:36px!important;border-radius:12px!important;
+   background:#20212ace!important;color:white!important;font:24px/1 "Segoe UI",sans-serif!important;
+ }
+ html.cloud-watch body button#cloud-chat-reopen[data-cloud-layer]:is(:hover,:focus-visible){
+   background:#ef3649!important;outline:1px solid white!important;
+ }
  `;
  document.head.append(style);
  function close(){
+   shareObserver.disconnect();watchedHeader=null;
    document.documentElement.style.setProperty('--chat-width','0px');
    if(panel){
      window.cloudLayer.close(panel);
@@ -65,6 +81,59 @@
    window.cloudOverlay?.(false);
    close();
  }
+ // Douyin's unlabeled fold icon changes the site's room session. Keep the
+ // editor mounted offscreen and only switch the player's own dock state.
+ function setHandle(on){
+   if(!on){
+     if(handle){window.cloudLayer.close(handle);handle.remove();handle=null}
+     return;
+   }
+   if(!handle){
+     handle=document.createElement('button');
+     handle.type='button';handle.id='cloud-chat-reopen';handle.textContent='‹';
+     handle.title=document.documentElement.lang.startsWith('en')?'Show chat':'显示聊天';
+     handle.setAttribute('aria-label',handle.title);
+     handle.onclick=e=>{e.preventDefault();e.stopPropagation();reopen=true};
+     document.body.append(handle);
+   }
+   window.cloudLayer.open(handle);
+ }
+ // Douyin mounts the share action asynchronously. Its class names rotate,
+ // so identify the small masked plane in the audience header, never #chatInput.
+ let watchedHeader=null;
+ const shareObserver=new MutationObserver(hideShareIcon);
+ function hideShareIcon(){
+   const header=panel.querySelector('path[d^="M12 17.75H4"]')?.closest('div')?.parentElement;
+   if(header!==watchedHeader){
+     shareObserver.disconnect();
+     watchedHeader=header;
+     if(header)shareObserver.observe(header,{childList:true,subtree:true});
+   }
+   if(!header||header.querySelector('[data-cloud-share-icon]'))return;
+   for(const icon of header.querySelectorAll('i')){
+     const mask=getComputedStyle(icon).maskImage;
+     if(!mask.includes('8RiEQiT8QveawuGqN2pYwAAAAASUVORK5CYII='))continue;
+     const button=icon.parentElement;
+     if(button===header||button.closest('#chatInput')||button.contains(header))continue;
+     button.setAttribute('data-cloud-share-icon','');
+     break;
+   }
+ }
+ function douyinFold(target){
+   if(!douyin||panel?.id!=='chatroom'||below||!panel.contains(target))return false;
+   const control=target.closest('div,button,[role=button]');
+   if(!control||!control.querySelector('svg path'))return false;
+   const r=control.getBoundingClientRect(),p=panel.getBoundingClientRect();
+   return r.width>=16&&r.width<=48&&r.height<=48&&getComputedStyle(control).cursor==='pointer'&&
+     (control.querySelector('path[d^="M12 17.75H4"]')||
+       (r.left>=p.left&&r.right<=p.left+50&&r.top>=p.top&&r.bottom<=p.top+48&&
+        control.parentElement?.textContent.includes('在线观众')));
+ }
+ window.addEventListener('click',e=>{
+   if(!enabled||!(e.target instanceof Element)||!douyinFold(e.target))return;
+   e.preventDefault();e.stopImmediatePropagation();
+   folded=true;collapsed=true;below=true;tick();
+ },true);
  // Use one state for a site's own collapse action and the native toolbar.
  document.addEventListener('click',e=>{
    if(!enabled||!panel||!(e.target instanceof Element))return;
@@ -97,6 +166,7 @@
      if(getComputedStyle(panel).display==='none')panel.style.setProperty('display','block','important');
    }
    if(below)return;
+   if(douyin&&panel.id==='chatroom')hideShareIcon();
    if(panel.hasAttribute('popover')&&!panel.matches(':popover-open')){collapse();return}
    const r=panel.getBoundingClientRect();
    if(r.width<10||r.height<10||r.left>=innerWidth||getComputedStyle(panel).opacity==='0')collapse();
@@ -105,14 +175,18 @@
  window.cloudChat={
    collapse,
    show(on,fill,bottom=false,overlay=false,immersive=false){
-     below=bottom||overlay;
+     folded=folded&&!on&&!bottom&&!overlay&&!immersive;
+     if(!folded)reopen=false;
+     setHandle(folded);
+     below=bottom||overlay||folded;
      if(below||!on)document.documentElement.style.setProperty('--chat-width','0px');
      window.cloudOverlay?.(on&&overlay&&!bottom,on&&!overlay&&!bottom,immersive);
-     enabled=on;collapsed=false;
+     enabled=on||folded;collapsed=false;
      document.documentElement.style.setProperty('--cloud-fit',(!on||overlay)&&fill?'cover':'contain');
-     if(on)tick();else close();
+     if(enabled)tick();else close();
    },
    collapsed(){return collapsed},
+   reopenRequested(){return reopen},
    stat(){
      const v=document.querySelector('[data-cloud-video]');
      return [panel?.id||'',panel?.getBoundingClientRect().width||0,!!panel&&window.cloudLayer.active(panel),!!panel?.contains(document.elementFromPoint(innerWidth-40,innerHeight/2)),panel?.getBoundingClientRect().x,panel?.getBoundingClientRect().y,document.elementFromPoint(innerWidth-40,innerHeight/2)?.tagName, v?.clientWidth,v&&getComputedStyle(v).objectFit,v?.clientHeight,innerHeight];

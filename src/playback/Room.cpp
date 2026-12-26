@@ -263,7 +263,10 @@ void Room::poll(){
             return;
         }
         if(overlay&&chat&&a.value(13).toBool()&&emojiRequested)emojiRequested();
-        if(chat&&a[9].toBool()&&chatCollapsed)chatCollapsed();
+        if(chatVisibilityRequested){
+            if(chat&&a[9].toBool())chatVisibilityRequested(false);
+            else if(!chat&&!bottom&&!overlay&&a.value(18).toBool())chatVisibilityRequested(true);
+        }
         const auto frames=a[3].toDouble();
         const bool ok=a[1].toInt()>0&&a[4].toBool()&&frames>0&&a[11].toInt()>=2;
         const bool paused=a[10].toBool()||window()->isMinimized()||!window()->isVisible();

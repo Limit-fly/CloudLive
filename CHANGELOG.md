@@ -1,5 +1,20 @@
 # 云上直播更新记录
 
+## v1.1.12 · Windows x64
+
+### 抖音网页聊天
+
+- 修复点击网页聊天栏左上角收起图标后，可能显示「已退出直播间，无法评论」且无法重新展开的问题。收起时保留原聊天输入框。
+- 点击画面右上角的「‹」重新展开聊天栏，也可使用底栏「显示聊天」或 Ctrl+H。
+- 隐藏在线观众栏右上角的纸飞机图标，保留底部发送按钮及表情入口。
+
+### 安装与升级
+
+- [安装版](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.12/CloudLive-Setup-x64.exe) 支持选择安装目录和桌面快捷方式。
+- [绿色版](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.12/CloudLive-Portable-x64.zip) 请完整解压到可写目录。
+- 手动升级请先从托盘退出，再覆盖原目录，保留登录、历史和偏好。旧版若已提示退出直播间，请先保存草稿，再重新进入房间。
+- [SHA256 校验文件](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.12/SHA256SUMS.txt)
+
 ## v1.1.11 · Windows x64
 
 ### 关注与个性化设置

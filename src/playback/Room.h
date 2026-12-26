@@ -15,7 +15,8 @@ public:
     void retry();
     void present(bool sound,bool chat,bool fill=false,bool bottom=false,bool overlay=false);
     std::function<void(Channel)> watched;
-    std::function<void()> chatCollapsed,emojiRequested;
+    std::function<void(bool)> chatVisibilityRequested;
+    std::function<void()> emojiRequested;
     void configure(int volume,bool comments);
     std::function<bool(int)> playbackKey;
     void fullscreenChat(bool show){present(sound,show,true,false,true);}

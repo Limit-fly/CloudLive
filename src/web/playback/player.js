@@ -221,7 +221,7 @@
       current?.paused,current?.muted,document.title.slice(0,55),
       location.hostname==="live.bilibili.com" && !document.querySelector("video,#live-player"),window.cloudChat?.collapsed(),userPaused,current?.readyState,failed?.error?.code,window.cloudTakeEmojiRequest?.(),
       current?!current.paused&&current.currentTime>0:[...document.querySelectorAll("video,audio")].some(v=>!v.paused&&v.currentTime>0),
-      current?.volume,current?.webkitAudioDecodedByteCount,monitor&&window.cloudControls?.takePictureCheck?.()];
+      current?.volume,current?.webkitAudioDecodedByteCount,monitor&&window.cloudControls?.takePictureCheck?.(),window.cloudChat?.reopenRequested?.()];
    }
  };
  // A decoded frame can arrive between regular maintenance ticks.
@@ -229,6 +229,3 @@
    document.addEventListener(event,e=>{if(e.target instanceof HTMLVideoElement)tick()},true);
  setInterval(tick,450);
 })()
-
-
-
