@@ -13,6 +13,7 @@
     <file alias="bilibili/search.js">../src/platforms/bilibili/catalog/search.js</file>
     <file alias="douyin/catalog.js">../src/platforms/douyin/catalog/catalog.js</file>
     <file alias="douyin/following.js">../src/platforms/douyin/account/following.js</file>
+    <file alias="walletReceipt.js">../src/platforms/douyin/gifts/walletReceipt.js</file>
     <file alias="anchor.js">../src/platforms/douyin/gifts/anchor.js</file>
     <file alias="douyin/identity.js">../src/platforms/douyin/account/identity.js</file>
     <file alias="douyin/search.js">../src/platforms/douyin/catalog/search.js</file>

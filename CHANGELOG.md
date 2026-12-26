@@ -1,5 +1,21 @@
 # 云上直播更新记录
 
+## v1.1.16 · Windows x64
+
+### 抖音主播会员
+
+- 支付回执与会员生效分开显示。收到「购买成功」或「支付成功」后先核对会员状态。抖音明确确认开通、续费，或会员有效期增加后，才提示会员生效。
+- 修复扫码等待超过 90 秒后可能错过结果的问题。关闭付款面板后自动核对同一主播的会员详情，确认生效后刷新有效期，不自动提交订单。
+- 支持已开通用户的会员入口和日期格式。详情页会显示当前会员状态和剩余天数，过期天数增加不会被误判为续费。
+- 若已付款但尚未确认会员生效，请先核对抖音订单和会员页，勿重复支付。直接关闭二维码不代表订单已取消。
+
+### 安装与升级
+
+- [安装版](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.16/CloudLive-Setup-x64.exe) 支持选择安装目录和桌面快捷方式。
+- [绿色版](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.16/CloudLive-Portable-x64.zip) 请完整解压到可写目录。
+- 手动更新前请从托盘退出，直接覆盖原目录以保留登录、历史和偏好。请勿先卸载。
+- [SHA256 校验文件](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.16/SHA256SUMS.txt)
+
 ## v1.1.15 · Windows x64
 
 ### 抖音主播会员

@@ -395,5 +395,14 @@
   "会员页显示的剩余天数已增加，请核对有效期。": "The membership page shows more days remaining. Verify the expiry date.",
   "平台提示支付已取消。": "The platform reports that payment was cancelled.",
   "未收到抖音的支付提示。请点击「核对会员」重新读取有效期，并核对订单，勿重复提交。": "No payment response. Check membership and orders before attempting again.",
-  "未收到抖音的支付提示。请重新打开会员页核对有效期和订单，勿重复提交。": "No payment response. Reopen membership and check orders before attempting again."
+  "未收到抖音的支付提示。请重新打开会员页核对有效期和订单，勿重复提交。": "No payment response. Reopen membership and check orders before attempting again.",
+  "会员开通成功。请查看下方最新有效期。": "Membership activated. Check the updated expiry below.",
+  "会员续费成功。请查看下方最新有效期。": "Membership renewed. Check the updated expiry below.",
+  "支付成功，正在核实会员状态。请勿重复支付。": "Payment received. Verifying membership. Do not pay again.",
+  "支付成功，暂未确认会员生效。请核对订单，勿重复支付。": "Payment received. Membership is not yet confirmed. Check your order and do not pay again.",
+  "正在核对会员状态，请勿重复提交。": "Checking membership. Do not submit again.",
+  "正在刷新会员有效期…": "Refreshing membership expiry\u2026",
+  "当前主播会员已生效，剩余 %1 天。续费前请核对金额。": "Membership active. %1 days remaining. Check the price before renewing.",
+  "剩余 %1 天": "%1 days remaining",
+  "暂未确认会员生效，请核对会员有效期和订单，勿重复支付。": "Membership not yet confirmed. Check expiry and orders before paying again."
 }

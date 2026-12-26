@@ -7,19 +7,48 @@
  // Keep observing transient platform prompts even when a separate Lynx surface
  // is created between Qt/Android polling ticks. No order API is called here.
  const selector='iframe,[role="alert"],[role="dialog"],[aria-live],[class*="toast" i],[class*="modal" i],[class*="dialog" i],[class*="captcha" i],[class*="cashier" i]';
- let baseline=new Map(),status='',plansUntil=0,observer,stopTimer,initialDays,resourceStart=0;
- let cashier=null,closed=false;
+ let baseline=new Map(),status='',plansUntil=0,observer,initialDays,resourceStart=0;
+ let checkAt=0,displayDays,observedDays,cashier=null,closed=false,closedAt=0,paidAt=0,opening=false,reviewStart=0;
+ const confirmed=k=>k==='opened'||k==='renewed';
  const recharge=/^(去|立即|前往)?充值$|购买抖币/;
  const prompt=/确认支付|支付确认|选择支付|支付方式|收银台|支付密码|付款方式|是否确认|确认购买|确认扣款|安全验证|请完成验证|验证码|滑块验证|请先验证|扫一扫补差价|扫码补差价|用户支付协议/;
- function classify(text){
-   if(/余额不足|抖币不足|钻石不足|钻不足|余额不够|余量不足|抖币余额不足|抖币不够|可用余额不足/.test(text))return 'balance';
-   if(/开通成功|续费成功|支付成功|购买成功|续费已完成/.test(text))return 'reported';
+ // Settlement is not proof of an active subscription. Accept only a
+ // completed action, not instructions such as "支付成功后自动开通".
+ function classify(text,member=false){
+   text=text.replace(/\s+/g,'');
    if(/已取消支付|取消了支付|支付已取消/.test(text))return 'cancelled';
    if(/失败|异常|稍后再试|稍后重试|请先登录|暂时无法|操作频繁|无法购买|系统繁忙|不支持续费|超过上限|请稍后再试/.test(text))return 'failed';
+   if(/余额不足|抖币不足|钻石不足|钻不足|余额不够|余量不足|抖币余额不足|抖币不够|可用余额不足/.test(text))return 'balance';
+   if(!/未成功|未开通|未续费|未支付|如果|若|成功后|完成后|成功时|成功了吗|[?？]/.test(text)){
+     const receipt=text.split(/[!！。；,，\n]/)[0];
+     if(member){
+       if(/^(?:恭喜(?:你|您)?|您已|已)?(?:(?:主播|专属|抖音专属|直播间)?会员)?(?:续费成功|续费已完成|成功续费(?:.{0,32}会员)?)$/.test(receipt))return 'renewed';
+       if(/^(?:恭喜(?:你|您)?|您已|已)?(?:(?:主播|专属|抖音专属|直播间)?会员)?(?:开通成功|成功开通(?:.{0,32}会员)?)$/.test(receipt))return 'opened';
+     }
+     if(/^(?:订单|已|您已|本次)?(?:支付成功|付款成功|已支付成功|购买成功|支付已完成|交易成功)$/.test(receipt))return 'paid';
+   }
    if(prompt.test(text))return 'next';
    return '';
  }
- function inspect(doc){
+ // "过期56天" counts upwards since expiry. It is never a positive balance.
+ function remaining(label){
+   const text=label.replace(/\s/g,'');
+   if(!/^(?:\d{1,7}钻)?(?:主播|专属|抖音专属)?会员/.test(text))return;
+   if(/(?:已?过期|已到期|已失效)(?:[：:]?\d+天)?$/.test(text)&&!/\d+天后/.test(text))return 0;
+   const active=text.match(/(?:剩余|还剩|剩下|有效期(?:剩余)?)[：:]?(\d{1,5})天/)||
+                text.match(/(\d{1,5})天后(?:到期|过期|失效)/);
+   if(active)return Number(active[1]);
+   const end=text.match(/会员[：:]?(\d{4})[.年/-](\d{1,2})[.月/-](\d{1,2})日?到期$/)||
+             text.match(/(?:到期时间|有效期至|有效至)[：:]?(\d{4})[.年/-](\d{1,2})[.月/-](\d{1,2})/);
+   if(end){
+      const today=new Date();
+      const start=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+      const date=new Date(Date.UTC(+end[1],+end[2]-1,+end[3]));
+      if(date.getUTCFullYear()!==+end[1]||date.getUTCMonth()+1!==+end[2]||date.getUTCDate()!==+end[3])return;
+      return Math.max(0,(date.getTime()-start)/86400000);
+   }
+ }
+ function inspect(doc,member=doc===panel?.contentDocument){
    if(!doc?.body)return {};
    const roots=[doc.body];
    let days,result='',payment=false;
@@ -27,21 +56,24 @@
       const root=roots[i];
       for(const el of root.querySelectorAll('*')){
          if(el.shadowRoot)roots.push(el.shadowRoot);
-         if(el.childElementCount>1||!el.getClientRects().length)continue;
+         if(el.childElementCount>4||!el.getClientRects().length||el.closest?.('[aria-hidden=true]'))continue;
          const label=el.textContent?.trim();
          if(!label||label.length>100)continue;
          if(recharge.test(label)){el.style.setProperty('display','none','important');continue}
-         const active=label.match(/会员(?:身份)?(?:过期|到期|剩余|有效期)[^0-9]{0,6}(\d+)天/);
-         if(active)days=Number(active[1]);
-         const key=classify(label);
-         if(key&&(!result||result==='next'))result=key;
+         const active=remaining(label);
+         if(active!==undefined&&(days==null||active>days))days=active;
+         if(el.childElementCount>1)continue;
+         const key=classify(label,member);
+         if(key&&(!result||result==='next'||confirmed(key)))result=key;
          if(/支付|付款|验证|确认订单|确认续费|收银台|确认开通/.test(label))payment=true;
       }
    }
    return {days,result,payment};
  }
  function record(key){
-   if(!key||status==='reported'||status==='renewed')return;
+   if(!key||confirmed(status)||status==='cancelled')return;
+   if(key==='paid'&&!paidAt)paidAt=Date.now();
+   if(status==='paid'&&!confirmed(key))return;
    if(key==='next'&&['balance','failed','cancelled'].includes(status))return;
    status=key;
  }
@@ -68,25 +100,24 @@
             const text=node.textContent?.trim();
             if(!text||text.length>160)continue;
             const inSheet=el.ownerDocument===panel?.contentDocument;
-            if(inSheet||el.closest(selector)||/^(支付|开通|续费|购买|会员|余额|抖币|钻石|请完成验证|安全验证)/.test(text)){
-               record(classify(text));
+            if(inSheet||el.closest(selector)||/^(支付|付款|开通|续费|购买|会员|余额|抖币|钻石|请完成验证|安全验证)/.test(text)){
+               record(classify(text,inSheet||!!el.closest('[role=alert],[aria-live],[class*="toast" i]')));
             }
          }
       }
    });
    watch(document.body);
    watch(panel?.contentDocument?.body);
-   clearTimeout(stopTimer);
-   stopTimer=setTimeout(()=>observer.disconnect(),90000);
+   // Observation lasts for this attempt, including a long wait at the cashier.
  }
- function remember(plans=false){
+ function remember(plans=false,isOpening=false){
    if(cashier?.isConnected&&cashier.offsetHeight)return;
-   closed=false;
+   closed=false;closedAt=paidAt=0;opening=isOpening;
    plansUntil=plans?Date.now()+5000:0;
    pressed=Date.now();status='';
    resourceStart=typeof performance!=='undefined'?performance.now():0;
    baseline=new Map();
-   initialDays=inspect(panel?.contentDocument).days;
+   initialDays=observedDays=inspect(panel?.contentDocument).days;
    for(const e of document.querySelectorAll(selector)){
      if(!e.offsetWidth||!e.offsetHeight)continue;
      baseline.set(e,e.tagName==='IFRAME'?e.src:e.textContent);
@@ -129,7 +160,7 @@
    delete cashier.dataset.anchorCashier;
    cashier.style.removeProperty('--cashier-scale');
    cashier=null;
-   closed=true;
+   closed=true;closedAt=Date.now();
  }
  function reveal(e){
    if(e.hasAttribute('data-anchor-next'))return;
@@ -144,12 +175,14 @@
    if(!pressed)return '';
    const elapsed=Date.now()-pressed;
    if(cashier&&(!cashier.isConnected||!cashier.offsetHeight||!cashier.offsetWidth||!memberFrame(cashier)))releaseCashier();
-   if(['reported','renewed','cancelled'].includes(status)||elapsed>90000&&!cashier){
-      observer?.disconnect();return status==='next'&&elapsed>90000?'unknown':status||'unknown';
+   if(confirmed(status)||status==='cancelled'){
+      observer?.disconnect();return status;
    }
    if(status==='next')status='';
    const current=panel?.isConnected?inspect(panel.contentDocument):{};
+   observedDays=current.days;
    if(initialDays!=null&&current.days>initialDays)record('renewed');
+   else if(opening&&initialDays==null&&current.days>0)record('opened');
    record(current.result);
    let unsupported=false;
    for(const e of document.querySelectorAll(selector)){
@@ -180,15 +213,15 @@
      }else{
         const text=e.textContent.trim();
         if(!text||text.length>1500||e.querySelector('iframe')||!(/会员|续费|确认开通|订单|支付|验证|余额不足|抖币不足|稍后再试|补差价/.test(text)))continue;
-        record(classify(text));
+        record(classify(text,e.matches('[role=alert],[aria-live],[class*="toast" i]')));
         if(recharge.test(text)||text.includes('充值')||!prompt.test(text)&&!e.matches('[role=dialog]'))continue;
      }
      reveal(e);record('next');
    }
-   if(cashier&&!['reported','renewed','cancelled'].includes(status))return 'cashier';
+   if(cashier&&!confirmed(status)&&status!=='paid'&&status!=='cancelled')return 'cashier';
    if(status)return status;
    if(unsupported)return 'unsupported-sheet';
-   if(closed)return 'unknown';
+   if(closed)return Date.now()-closedAt<5500?'checking':'unknown';
    if(plansUntil)return Date.now()<plansUntil?'plans':'';
    if(elapsed<15000)return 'pending';
    // Network timing is only evidence of activity, never proof of payment.
@@ -196,7 +229,50 @@
    const seen=entries.some(r=>r.startTime>=resourceStart&&/\/(?:order|pay|cashier|subscribe|subscription|vip|member)(?:\/|_|\?)/i.test(r.name.split('?')[0]));
    return seen?'unknown':'no-feedback';
  }
+ // A wallet notification can only confirm payment, never membership.
+ addEventListener('message',ev=>{
+   if(!pressed||!ev.isTrusted)return;
+   const source=cashier||frames().find(f=>f.contentWindow===ev.source&&memberFrame(f)&&baseline.get(f)!==f.src);
+   if(!source||ev.source!==source.contentWindow||!memberFrame(source))return;
+   if(ev.origin!==new URL(source.src).origin)return;
+   const data=ev.data;
+   if(data?.cloudLiveWalletPaid===true){record('paid');return;}
+   const label=typeof data==='string'?data:data?.event||data?.type||data?.message;
+   if(typeof label==='string'&&/^(?:pay(?:ment)?[_:-]?success|支付成功|付款成功|购买成功)$/i.test(label))record('paid');
+ });
  window.cloudMemberState=follow;
+ // A new GET of the room restores its official member card. Only a reason
+ // code and previous remaining days cross the navigation, never a payment URL.
+ // 1 activated, 2 renewed, 3 paid only, 4 dismissed without a result.
+ window.cloudMemberFeedback=(reason=0,previous=-1)=>{
+   const now=Date.now();
+   let key=follow(),refresh=0;
+   if(!pressed&&!reason){
+      if(panel?.isConnected&&now>=checkAt){
+         displayDays=inspect(panel.contentDocument).days;
+         checkAt=now+(displayDays==null?1800:30000);
+      }
+      return [displayDays>0?'active':'',0,-1,displayDays??-1];
+   }
+   const days=pressed?observedDays:panel?.isConnected?inspect(panel.contentDocument).days:undefined;
+   if(!pressed){
+      if(!reviewStart)reviewStart=now;
+      if(reason===1||reason===2)key=reason===1?'opened':'renewed';
+      else if(previous>=0&&days>previous)key='renewed';
+      else if(previous===-2&&days>0)key='opened';
+      else if(reason===3)key=now-reviewStart<12000?'paid':'paid-unverified';
+      else key=now-reviewStart<3000?'checking':'unknown';
+   }else if(confirmed(key)){
+      observer?.disconnect();
+      refresh=key==='opened'?1:2;
+   }else if(key==='paid'&&now-Math.max(closedAt,paidAt)>=4000){
+      refresh=3;
+   }else if(!cashier&&key==='unknown'&&closed){
+      key='checking';refresh=4;
+   }
+   return [key,refresh,initialDays??(opening?-2:-1),days??-1];
+ };
+
  const style=document.createElement('style');
  style.textContent=`
  html,body{overflow:hidden!important;margin:0!important;background:#f8f9fc!important}
@@ -219,9 +295,10 @@
  }
  function update(){
    if(!opened){
+     // Active accounts use a different navigation label. Never match the renewal button.
      const btn=[...document.querySelectorAll('[class~="__leftContainer"] span,[class~="__leftContainer"] div,[class~="__leftContainer"] button')].reverse().find(el=>{
        const r=el.getBoundingClientRect();
-       return el.textContent.trim()==='加会员'&&!el.closest('form,a,#chatroom')&&r.width>0&&r.width<150&&r.top>=0&&r.top<165;
+       return /^(?:加会员|会员|我的会员|会员权益|已加会员|已是会员|已加入会员)$/.test(el.textContent.trim())&&!el.closest('form,a,#chatroom')&&r.width>0&&r.width<150&&r.top>=0&&r.top<165;
      });
      if(!btn){
        const follow=document.querySelector('.__leftContainer [data-e2e="live-followbutton"]');
@@ -265,7 +342,7 @@
          const confirm=path.some(el=>el.matches?.('.join-btn,.join-btn-wrapper,.join-btn-text'))||
               labels.some(t=>/^(确认开通|确认续费|立即开通|确认支付)$/.test(t));
          if(confirm){
-           if(ev.type==='pointerdown'||!pressed||Date.now()-pressed>1200)remember();
+           if(ev.type==='pointerdown'||!pressed||plansUntil||Date.now()-pressed>1200)remember(false,labels.includes('确认开通')||labels.includes('立即开通'));
            return; // Never synthesize, replay or replace a payment event.
          }
          if(labels.includes('续费')||path.some(el=>el.matches?.('.renew-button-bg,.renew-button-text'))){

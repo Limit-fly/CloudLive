@@ -1,4 +1,5 @@
 #include "Browser.h"
+#include "Scripts.h"
 #include "account/LoginPopup.h"
 #include <QPointer>
 #include <QTimer>
@@ -100,6 +101,8 @@ void QWebView::init(){
                     return S_OK;
                 }).Get(),&token);
             if(!self->d->checkoutHost.isEmpty()){
+                if(self->d->checkoutHost=="live.douyin.com"&&!self->d->gift)
+                    view->AddScriptToExecuteOnDocumentCreated(scriptText("walletReceipt").toStdWString().c_str(),nullptr);
                 if(self->d->gift){
                     ComPtr<ICoreWebView2Controller2> transparent;
                     if(SUCCEEDED(self->d->controller.As(&transparent)))

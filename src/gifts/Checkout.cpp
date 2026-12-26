@@ -74,6 +74,7 @@ void Gifts::openPanel(bool member,Room *room,int site,bool club){
     bool ready=false,inFlight=false,verified=false;
     int sent=0;
     int attempt=0;
+    int review=0,previousDays=-1,shownDays=-1;
     QTimer watch;
     const auto script=club?QString("club"):QStringList{"commerce","diamonds","anchor"}.at(site);
     auto code=scriptText("webTheme")+";"+scriptText(script)+"("+QString::fromUtf8(request)+")";
@@ -87,6 +88,7 @@ void Gifts::openPanel(bool member,Room *room,int site,bool club){
     }
     connect(&watch,&QTimer::timeout,&dialog,[&]{
         ticks=int(elapsed.elapsed()/500);
+        if(review&&web->isLoading()&&ticks<86)return;
         if(watch.interval()<400&&elapsed.elapsed()>6500)watch.setInterval(450);
         if(ticks>=(club?38:86)&&!ready){
             if(club){status->setText(uiText("该房间暂未显示粉丝团入口，请检查登录和关注状态。"));watch.stop();return;}
@@ -121,7 +123,7 @@ void Gifts::openPanel(bool member,Room *room,int site,bool club){
             const auto size=result.toList();
             if(club&&size.size()==2)result="ready";
             if(ready||!watch.isActive()||!QStringList{"ready","list","card","choose","guard","opening","anchor","diamonds"}.contains(result.toString()))return;
-            if(result.toString()=="anchor")note->setText(uiText("请核对主播、专属权益、套餐和扣费金额。确认后可能立即扣款。"));
+            if(result.toString()=="anchor"&&!review)note->setText(uiText("请核对主播、专属权益、套餐和扣费金额。确认后可能立即扣款。"));
             if(result.toString()=="guard")note->setText(uiText("请在大航海面板核对舰长等级、价格、时长和续费条款。"));
             if(site==1&&!club)note->setText(uiText("请核对主播、套餐及续费条款。连续包月可能自动续费，确认支付前请仔细阅读协议。"));
             ready=true;
@@ -156,51 +158,78 @@ void Gifts::openPanel(bool member,Room *room,int site,bool club){
         blocked=true;
         note->setText(uiText("平台要求跳转外部页面，当前窗口无法完成。请在官网核对订单，勿重复提交。"));
     });
+    auto url=site==0?sites[0].resolve().resolved(QUrl("/blanc/"+targetId)):sites[site].resolve(targetId);
+    bool polling=false;
+    auto reloadMember=[&](int reason,int before){
+        review=reason;previousDays=before;shownDays=-1;
+        polling=false;
+        ++attempt;
+        lastFeedback.clear();
+        if(!club&&!reason)note->setText(uiText("请核对主播、等级、价格与自动续费条款。只有平台提供开通入口时才可操作。"));
+        retry->setText(uiText("重新加载"));
+        blocked=ready=inFlight=verified=false;
+        retry->setEnabled(true);
+        ticks=0;
+        layout->removeWidget(container);
+        container->setGeometry(loadingRect);
+        status->setText(uiText(reason?"正在刷新会员有效期…":"正在重新加载官方操作区…"));
+        status->show();
+        web->setUrl(url);
+        elapsed.restart();watch.start(180);
+    };
+    connect(retry,&QPushButton::clicked,&dialog,[&]{reloadMember(review,previousDays);});
     if(site==2&&!club){
         connect(&feedback,&QTimer::timeout,&dialog,[&]{
-            if(!ready||blocked)return;
-            web->runJavaScript("window.cloudMemberState?.()",[&,guard=QPointer<QLabel>(note),version=attempt](QVariant state){
-                if(!guard||version!=attempt||blocked)return;
-                const auto key=state.toString();
-                if(key==lastFeedback||key.isEmpty())return;
+            if(!ready||blocked||polling)return;
+            polling=true;
+            const auto probe=QString("window.cloudMemberFeedback?.(%1,%2)").arg(review).arg(previousDays);
+            web->runJavaScript(probe,[&,guard=QPointer<QLabel>(note),version=attempt](QVariant state){
+                if(!guard||version!=attempt)return;
+                polling=false;
+                if(blocked||!ready)return;
+                const auto info=state.toList();
+                if(info.size()!=4)return;
+                const auto key=info.at(0).toString();
+                const int refresh=info.at(1).toInt(),before=info.at(2).toInt(),days=info.at(3).toInt();
+                if(key.isEmpty()||(key==lastFeedback&&!refresh&&shownDays==days))return;
                 lastFeedback=key;
-                const QStringList results={"plans","pending","next","balance","failed","cancelled","reported","renewed","unknown","no-feedback","cashier","unsupported-sheet"};
+                shownDays=days;
+                const QStringList results={"plans","pending","next","balance","failed","cancelled","opened","renewed","unknown","no-feedback","cashier","unsupported-sheet","paid","checking","paid-unverified","active"};
                 const int step=results.indexOf(key);
                 if(step<0)return;
                 OperationLog::write("membership.feedback",site,elapsed.elapsed(),step);
-                retry->setEnabled(key!="pending"&&key!="cashier");
-                retry->setText(uiText(key=="no-feedback"||key=="unknown"||key=="unsupported-sheet"?"核对会员":"重新加载"));
-                if(key=="renewed")note->setText(uiText("会员页显示的剩余天数已增加，请核对有效期。"));
+                retry->setEnabled(key!="pending"&&key!="cashier"&&key!="checking"&&key!="paid");
+                retry->setText(uiText(key=="no-feedback"||key=="unknown"||key=="unsupported-sheet"||key=="paid-unverified"?"核对会员":"重新加载"));
+                if(key=="active")note->setText(uiText("当前主播会员已生效，剩余 %1 天。续费前请核对金额。").arg(days));
+                if(key=="opened")note->setText(uiText("会员开通成功。请查看下方最新有效期。"));
+                if(key=="renewed")note->setText(uiText("会员续费成功。请查看下方最新有效期。"));
+                if(key=="checking")note->setText(uiText("正在核对会员状态，请勿重复提交。"));
+                if(key=="paid")note->setText(uiText("支付成功，正在核实会员状态。请勿重复支付。"));
+                if(key=="paid-unverified")note->setText(uiText("支付成功，暂未确认会员生效。请核对订单，勿重复支付。"));
+                if(key=="unknown")note->setText(uiText("暂未确认会员生效，请核对会员有效期和订单，勿重复支付。"));
                 if(key=="cancelled")note->setText(uiText("平台提示支付已取消。"));
                 if(key=="no-feedback")note->setText(uiText("未收到抖音的支付提示。请点击「核对会员」重新读取有效期，并核对订单，勿重复提交。"));
                 if(key=="plans")note->setText(uiText("请选择续费套餐并核对金额。点击下方确认续费可能立即扣款。"));
-                if(key=="reported")note->setText(uiText("平台提示操作成功，请在会员页核实有效期。"));
                 if(key=="failed")note->setText(uiText("抖音提示操作异常，请查看平台提示并核对订单。"));
                 if(key=="pending")note->setText(uiText("已点击确认，正在等待抖音返回结果，请勿重复提交。"));
                 if(key=="cashier")note->setText(uiText("请核对抖音会员补差价金额和支付方式。扫码支付前请确认主播和套餐，勿重复提交。"));
                 if(key=="unsupported-sheet")note->setText(uiText("无法核实新弹窗的来源，已阻止显示。请到抖音官网核对订单，勿重复提交。"));
                 if(key=="next")note->setText(uiText("请在抖音官方窗口核对下一步操作。"));
-                if(key=="unknown")note->setText(uiText("未能核实开通结果，请先查看抖音会员状态或订单，勿重复提交。"));
                 if(key=="balance")note->setText(uiText("抖音提示余额不足，请前往官网充值。"));
+                if(refresh>=1&&refresh<=4){
+                    OperationLog::write("membership.refresh",site,elapsed.elapsed(),refresh);
+                    reloadMember(refresh,before);
+                    return;
+                }
+                if(review&&days>=0){
+                    if((key=="renewed"||key=="opened")&&days>previousDays&&days>0)
+                        note->setText(note->text()+"  "+uiText("剩余 %1 天").arg(days));
+                    OperationLog::write("membership.review",site,elapsed.elapsed(),step);
+                }
             });
         });
         feedback.start(450);
     }
-    auto url=site==0?sites[0].resolve().resolved(QUrl("/blanc/"+targetId)):sites[site].resolve(targetId);
-    connect(retry,&QPushButton::clicked,&dialog,[&]{
-        ++attempt;
-        lastFeedback.clear();
-        if(!club)note->setText(uiText("请核对主播、等级、价格与自动续费条款。只有平台提供开通入口时才可操作。"));
-        retry->setText(uiText("重新加载"));
-        blocked=ready=inFlight=verified=false;
-        ticks=0;
-        layout->removeWidget(container);
-        container->setGeometry(loadingRect);
-        status->setText(uiText("正在重新加载官方操作区…"));
-        status->show();
-        web->setUrl(url);
-        elapsed.restart();watch.start(180);
-    });
     web->setUrl(url);
     elapsed.start();watch.start(180);
     dialog.exec();

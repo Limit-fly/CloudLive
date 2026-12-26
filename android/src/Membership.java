@@ -13,7 +13,7 @@ final class Membership {
     final TextView status,warning;
     final Room room;
     final String active;
-    int ticks;
+    int ticks,review,previousDays=-1,generation;
     boolean shown;
     final boolean club;
     Membership(Player p){this(p,false);}
@@ -51,9 +51,14 @@ final class Membership {
         android.util.DisplayMetrics screen=app.getResources().getDisplayMetrics();
         d.getWindow().setLayout(Math.min(screen.widthPixels-u.dp(12),u.dp(room.site==Site.Y?970:510)),screen.heightPixels-u.dp(56));
         web.failed=this::error;
+        loadPanel();
+    }
+    private void loadPanel(){
+        final int current=++generation;
+        ticks=0;shown=false;
         web.loadUrl(room.site.home()+(room.site==Site.B?"blanc/":"")+active);
         web.postDelayed(this::probe,240);
-        web.postDelayed(()->{if(!shown&&!web.dead)error();},33000);
+        web.postDelayed(()->{if(current==generation&&!shown&&!web.dead)error();},33000);
     }
     void error(){
         status.setVisibility(View.VISIBLE);status.setText(Ui.tr(club?"该房间暂未显示粉丝团入口，请检查登录和关注状态。":"未能打开套餐，请检查登录状态或确认该主播已开通此服务。"));
@@ -78,31 +83,54 @@ final class Membership {
     }
     void feedback(){
         if(web.dead||!shown)return;
-        web.js("window.cloudMemberState?.()",raw->{
-            if(web.dead)return;
-            String key=Web.decode(raw);
+        final int current=generation;
+        web.js("window.cloudMemberFeedback?.("+review+","+previousDays+")",raw->{
+            if(web.dead||current!=generation)return;
+            JSONArray info;
+            try{info=new JSONArray(raw);}catch(JSONException e){
+                web.postDelayed(this::feedback,550);return;
+            }
+            String key=info.optString(0,"");
+            int refresh=info.optInt(1),days=info.optInt(3,-1);
             String message=null;
             switch(key==null?"":key){
-                case "renewed":message="会员页显示的剩余天数已增加，请核对有效期。";break;
+                case "active":warning.setText(Ui.tr("当前主播会员已生效，剩余 %1 天。续费前请核对金额。").replace("%1",String.valueOf(days)));break;
+                case "opened":message="会员开通成功。请查看下方最新有效期。";break;
+                case "renewed":message="会员续费成功。请查看下方最新有效期。";break;
+                case "checking":message="正在核对会员状态，请勿重复提交。";break;
+                case "paid":message="支付成功，正在核实会员状态。请勿重复支付。";break;
+                case "paid-unverified":message="支付成功，暂未确认会员生效。请核对订单，勿重复支付。";break;
+                case "unknown":message="暂未确认会员生效，请核对会员有效期和订单，勿重复支付。";break;
                 case "cancelled":message="平台提示支付已取消。";break;
                 case "no-feedback":message="未收到抖音的支付提示。请重新打开会员页核对有效期和订单，勿重复提交。";break;
                 case "plans":message="请选择续费套餐并核对金额。点击下方确认续费可能立即扣款。";break;
-                case "reported":message="平台提示操作成功，请在会员页核实有效期。";break;
                 case "failed":message="抖音提示操作异常，请查看平台提示并核对订单。";break;
                 case "pending":message="已点击确认，正在等待抖音返回结果，请勿重复提交。";break;
                 case "cashier":message="请核对抖音会员补差价金额和支付方式。扫码支付前请确认主播和套餐，勿重复提交。";break;
                 case "unsupported-sheet":message="无法核实新弹窗的来源，已阻止显示。请到抖音官网核对订单，勿重复提交。";break;
                 case "next":message="请在抖音官方窗口核对下一步操作。";break;
-                case "unknown":message="未能核实开通结果，请先查看抖音会员状态或订单，勿重复提交。";break;
                 case "balance":message="抖音提示余额不足，请前往官网充值。";break;
             }
-            if(message!=null)warning.setText(Ui.tr(message));
+            if(message!=null){
+                String text=Ui.tr(message);
+                if(review!=0&&days>0&&days>previousDays&&("opened".equals(key)||"renewed".equals(key)))
+                    text+="  "+Ui.tr("剩余 %1 天").replace("%1",String.valueOf(days));
+                warning.setText(text);
+            }
+            if(refresh>=1&&refresh<=4){
+                review=refresh;previousDays=info.optInt(2,-1);
+                status.setText(Ui.tr("正在刷新会员有效期…"));
+                status.setVisibility(View.VISIBLE);
+                loadPanel();
+                return;
+            }
             web.postDelayed(this::feedback,550);
         });
     }
     void probe(){
         if(web.dead||shown)return;
         if(++ticks>67){error();return;}
+        if(review!=0&&ticks<12&&web.getProgress()<100){web.postDelayed(this::probe,300);return;}
         Site site=room.site;
         String module=club?"club":site==Site.B?"commerce":site==Site.Y?"douyu-diamonds":"douyin-anchor";
         String setup=site==Site.D?"if(!window.cloudPlayer&&document.querySelector('video')){"+web.script("player")+";"+web.script("chat")+";"+web.script("controls")+";window.cloudPlayer.watch(true);window.cloudChat.show(true,false);window.cloudControls.configure(0,false);}if(!document.querySelector('#chatroom'))return '';":"";
