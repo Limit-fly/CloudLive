@@ -46,7 +46,10 @@ void QWebView::resizeEvent(QResizeEvent*){
         double zoom=1.0;
         if(d->checkoutHost=="live.bilibili.com")zoom=qBound(.55,qMin(w/510.,h/680.),.88);
         if(d->checkoutHost=="www.douyu.com")zoom=qBound(.46,w/1360.,1.);
-        if(d->checkoutHost=="live.douyin.com")zoom=qBound(.44,w/1540.,1.);
+        // Keep Lynx at its own 375 x 807 layout instead of shrinking the
+        // page to 44% and scaling the checkout frame back up with CSS.
+        if(d->checkoutHost=="live.douyin.com")
+            zoom=w>800?qBound(.55,w/1540.,1.):qBound(.35,qMin(w/375.,h/807.),1.);
         d->controller->put_ZoomFactor(zoom);
     }
     d->controller->put_Bounds(area);

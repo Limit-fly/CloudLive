@@ -21,11 +21,14 @@ final class Player {
     final ScrollView messages;
     boolean mute,danmaku,seen,showChat;
     int volume,ticks;
+    long opening;
+    boolean fallback;
     String last="";
     String boundPath;
     JSONArray quality;
     Gifts gifts;
     Membership membership;
+    final FollowControls relation;
     Web identity;
 
     Player(MainActivity a,Room r){
@@ -34,6 +37,7 @@ final class Player {
         volume=a.prefs.getInt(key+"Volume",80);mute=a.prefs.getBoolean(key+"Mute",false);
         danmaku=a.prefs.getBoolean(key+"Danmaku",true);
         view=u.box(true);body=u.box(!a.wide()||a.multi);
+        relation=new FollowControls(this);
         toolbar=u.box(false);toolbar.setPadding(u.dp(4),0,u.dp(4),0);
         picture=new FrameLayout(a);picture.setBackgroundColor(0xff15161c);
         web=new Web(a,r.site,false);web.getSettings().setUseWideViewPort(false);
@@ -72,11 +76,12 @@ final class Player {
                 "style.id='cloud-mobile-fit';style.textContent='html.cloud-watch body video[data-cloud-layer][data-cloud-video]"+
                 "{min-width:0!important;min-height:0!important;inset:0!important;max-width:100vw!important;"+
                 "max-height:100vh!important;object-position:center!important;}';document.head.append(style);}");
-            web.js(js.toString(),null);audio();
+            web.js(js.toString(),null);audio();relation.onNavigation();
         };
         view.postDelayed(()->{
+            opening=android.os.SystemClock.elapsedRealtime();
             if(!web.dead)web.loadUrl(r.site==Site.B?r.site.home()+"blanc/"+r.id:r.url());
-        },a.multi?a.players.size()*1250:0);view.postDelayed(this::poll,800);
+        },a.multi?a.players.size()*550:0);view.postDelayed(this::poll,240);
     }
     void immersive(boolean full){
         toolbar.setVisibility(full?View.GONE:View.VISIBLE);
@@ -99,6 +104,7 @@ final class Player {
     }
     void fail(){status.setVisibility(View.VISIBLE);status.setText(Ui.tr("暂未出画 · 轻触重试或登录"));}
     void close(){
+        relation.close();
         if(identity!=null)identity.dispose();
         if(gifts!=null)gifts.dialog.dismiss();
         if(membership!=null)membership.dialog.dismiss();
@@ -121,6 +127,7 @@ final class Player {
         toolbar.addView(u.pill(Ui.tr("弹幕"),danmaku,()->{danmaku=!danmaku;save();tools();}));
         toolbar.addView(u.pill(Ui.tr("清晰度"),false,this::qualityMenu));
         toolbar.addView(u.pill(Ui.tr("音量"),false,this::soundMenu));
+        relation.attach();
         toolbar.addView(u.pill(app.full?Ui.tr("退出全屏"):Ui.tr("全屏"),false,app::toggleFull));
         toolbar.addView(u.pill(Ui.tr("刷新"),false,app::render));
         if(!app.multi)toolbar.addView(u.pill(app.names.containsKey(room.site)?Ui.tr("账号"):Ui.tr("登录"),false,app::account));
@@ -156,7 +163,10 @@ final class Player {
     }
     void poll(){
         if(web.dead)return;
-        if(!seen&&ticks==15&&room.site==Site.B)web.loadUrl(room.url());
+        if(opening==0){view.postDelayed(this::poll,160);return;}
+        long elapsed=android.os.SystemClock.elapsedRealtime()-opening;
+        if(seen&&ticks%5==1)relation.read();
+        if(!seen&&!fallback&&elapsed>=17000&&room.site==Site.B){fallback=true;web.loadUrl(room.url());}
         web.js("[window.cloudPlayer?.stat()?.slice(0,7),window.cloudControls?.state(),"+(showChat?"window.cloudReadChat?.()?.slice(-35)":"null")+"]",raw->{
             try{
                 JSONArray data=new JSONArray(raw),state=data.optJSONArray(0);
@@ -168,13 +178,13 @@ final class Player {
                         String path=activePath();if(!path.isEmpty())boundPath=path;
                         room.remember(app.prefs);
                     }
-                }else if(!seen&&ticks>14)fail();
+                }else if(!seen&&elapsed>=17000)fail();
                 if(ticks%5==0)web.js("(()=>{let v=document.querySelector('[data-cloud-video]');if(!v)return null;let r=v.getBoundingClientRect();return [innerWidth,innerHeight,r.x,r.y,r.width,r.height,visualViewport.width,visualViewport.height,getComputedStyle(v).objectFit]})()",s->android.util.Log.i("CloudLive",room.site.key+" bounds "+s));
                 if(ticks%5==0)android.util.Log.i("CloudLive","site="+room.site.key+" width="+(state==null?0:state.optInt(1))+" frames="+(state==null?0:state.optInt(3))+" visible="+(state!=null&&state.optBoolean(4)));
                 if(showChat&&data.optJSONArray(2)!=null)feed(data.optJSONArray(2));
-            }catch(Exception ignored){if(!seen&&ticks>14)fail();}
+            }catch(Exception ignored){if(!seen&&elapsed>=17000)fail();}
         });
-        if(!seen&&ticks%3==1){
+        if(!seen&&ticks%3==0){
             web.js("[location.hostname,!!document.body,!!window.cloudPlayer,Array.from(document.querySelectorAll('video'),v=>[v.readyState,v.videoWidth,v.paused,v.error?.code])]",raw->{
                 // Retry early injection when a site delays its final page load event.
                 try{
@@ -183,7 +193,7 @@ final class Player {
                 }catch(JSONException ignored){}
             });
         }
-        ticks++;view.postDelayed(this::poll,1100);
+        ticks++;view.postDelayed(this::poll,!seen&&elapsed<6500?220:1100);
     }
     void feed(JSONArray rows)throws JSONException{
         if(rows.length()==0||rows.toString().equals(last))return;
@@ -205,7 +215,7 @@ final class Player {
     void toast(String msg){Toast.makeText(app,msg,Toast.LENGTH_SHORT).show();}
     void submit(){
         String text=editor.getText().toString().trim();if(text.isEmpty()||web.dead)return;
-        JSONArray args=new JSONArray().put(room.site.host).put(room.id).put(text);
+        JSONArray args=new JSONArray().put(room.site.host).put(activePath().replaceAll("[^0-9]","")).put(text);
         send.setEnabled(false);
         web.js(web.script("chatSend")+"("+args+")",raw->{
             String result=Web.decode(raw);

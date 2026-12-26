@@ -245,7 +245,7 @@ void Room::poll(){
     if(probePending)return;
     probePending=true;
     if(!ready){
-        web->runJavaScript(QString("location.hostname==='%1' && document.querySelector('video') ? location.pathname : ''").arg(site.host),
+        web->runJavaScript(QString("location.hostname==='%1' && document.body && (document.readyState!=='loading'||document.querySelector('video')) ? location.pathname : ''").arg(site.host),
             [guard=QPointer<Room>(this),this,v=generation](QVariant path){
                 if(!guard||generation!=v)return;
                 probePending=false;

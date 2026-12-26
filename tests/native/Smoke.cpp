@@ -1,4 +1,6 @@
 #include "Smoke.h"
+#include <QDialog>
+#include <QPointer>
 #include "playback/Stage.h"
 #include <QRegularExpression>
 #include <QApplication>
@@ -72,6 +74,77 @@ void runSmoke(Catalog *cat,Room **rooms,std::function<void(int)> select,std::fun
     bool single=false;
     int site=qEnvironmentVariableIntValue("CLOUDLIVE_TEST_QUALITY",&single);
     const bool webChatCheck=qApp->arguments().contains("--webchat-check");
+    if(webChatCheck&&qEnvironmentVariableIsSet("CLOUDLIVE_TEST_TILES")){
+        for(int i=0;i<3;++i){
+            const auto id=qEnvironmentVariable(QString("CLOUDLIVE_TEST_ROOM_%1").arg(i).toLatin1().constData());
+            if(!QRegularExpression("^[0-9]{2,20}$").match(id).hasMatch()){QTimer::singleShot(0,[]{qApp->exit(2);});return;}
+            QTimer::singleShot(500+i*700,Qt::PreciseTimer,qApp,[=]{select(i);cat->picked(Channel{id,"测试房间",{},{}});});
+        }
+        QTimer::singleShot(2900,Qt::PreciseTimer,qApp,[=]{select(3);include(0);include(1);});
+        for(int t:{9,14,19}){
+            QTimer::singleShot(t*1000,Qt::PreciseTimer,qApp,[=]{
+                for(int i=0;i<3;++i){
+                    auto r=rooms[i];
+                    for(auto w:QApplication::topLevelWidgets()){
+                        if(w->objectName()!="followOverlay"||!w->isVisible()||
+                            !QRect(r->mapToGlobal(QPoint()),r->size()).contains(w->frameGeometry()))continue;
+                        auto button=w->findChild<QPushButton*>();
+                        logResult(QString("tile %1 %2 %3 %4").arg(t).arg(i).arg(button->text()).arg(button->isEnabled()));
+                    }
+                    r->web->runJavaScript(R"JS((()=>{
+                       const q=s=>document.querySelector(s);
+                       const cols=['#head-info-vm .followed','#head-info-vm .not-yet-follow','[class*="fansClubBox__"]','[class*="firstRowContainer__"] [class*="follow__"]','[class*="followButton__"]','.__leftContainer button','[data-e2e=live-followbutton]'];
+                       return JSON.stringify([innerWidth,cols.map(s=>{let e=q(s);return e&&[e.offsetWidth,e.textContent.trim().match(/已关注|关注|粉丝团/)?.[0],e.children.length]})]);
+                    })())JS",[t,i](QVariant x){logResult(QString("tileDom %1 %2 ").arg(t).arg(i)+x.toString());});
+                }
+            });
+        }
+        QTimer::singleShot(15700,Qt::PreciseTimer,qApp,[=]{chat->window()->showNormal();chat->window()->resize(1200,760);});
+        QTimer::singleShot(21000,qApp,&QApplication::quit);return;
+    }
+    if(webChatCheck&&qEnvironmentVariableIsSet("CLOUDLIVE_TEST_PANELS")){
+        // Read-only integration probe. Only navigation buttons are used.
+        const auto modes=qEnvironmentVariable("CLOUDLIVE_TEST_PANELS");
+        int at=400;
+        for(auto mode:modes){
+            const bool member=mode=='m';
+            const int i=member?2:mode.digitValue();
+            if(i<0||i>2)continue;
+            const auto id=qEnvironmentVariable(QString("CLOUDLIVE_TEST_ROOM_%1").arg(i).toLatin1().constData());
+            if(!QRegularExpression("^[0-9]{2,20}$").match(id).hasMatch())continue;
+            QTimer::singleShot(at,Qt::PreciseTimer,qApp,[=]{
+                if(!rooms[i]->active){select(i);cat->picked(Channel{id,"测试房间",{},{}});}
+            });
+            QTimer::singleShot(at+3500,Qt::PreciseTimer,qApp,[=]{
+                for(auto b:chat->window()->findChildren<QPushButton*>(member?"membership":"fanClub"))
+                    if(b->isVisible()&&rooms[i]->active){b->click();break;}
+            });
+            for(int offset:{11500,16200})QTimer::singleShot(at+offset,Qt::PreciseTimer,qApp,[=]{
+                auto dlg=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+                if(!dlg||dlg->objectName()!="officialDialog"){logResult("panel missing");return;}
+                for(auto w:QGuiApplication::allWindows()){
+                    auto v=qobject_cast<QWebView*>(w);
+                    if(!v||v==rooms[i]->web||v->url().host()!=sites[i].host)continue;
+                    const auto tag=QString("panel %1 %2 popup=%3x%4 view=%5x%6 ").arg(mode).arg(offset).arg(dlg->width()).arg(dlg->height()).arg(v->width()).arg(v->height());
+                    v->runJavaScript(R"JS((()=>{
+                      const f=document.querySelector('iframe[data-club-panel],iframe[data-anchor-detail]');
+                      if(!f)return JSON.stringify(['loading',document.readyState,!!window.cloudClub,!!window.cloudMemberState,!!document.querySelector('#chatroom'),[...document.querySelectorAll('.__leftContainer button')].map(e=>[e.offsetWidth,e.textContent.trim().replace(/[^粉丝团点亮灯牌钻石加关注入G+0-9]/g,'').slice(0,15)]),[...document.querySelectorAll('iframe[src^="blob:"]')].map(e=>[e.offsetWidth,e.offsetHeight])]);
+                      const d=f.contentDocument,r=f.getBoundingClientRect(),box=e=>{const b=e.getBoundingClientRect();return [String(e.className).slice(0,34),b.x,b.y,b.width,b.height].map(i=>typeof i==='number'?Math.round(i):i)};
+                      const blocks=d?[...d.querySelectorAll('body *')].filter(e=>e.offsetWidth>=235&&e.offsetHeight>245).slice(0,9).map(box):[];
+                      return JSON.stringify([innerWidth,innerHeight,box(f),!!window.cloudMemberState,document.elementFromPoint(innerWidth/2,innerHeight/2)===f,blocks]);
+                    })())JS",[tag](QVariant x){logResult(tag+x.toString());});
+                    if(offset==16200&&v->width()<900&&qEnvironmentVariableIsSet("CLOUDLIVE_CAPTURE_PANELS"))v->preview([mode](QImage im){if(!im.isNull())im.save(QString("build/panel-%1.png").arg(mode));});
+                }
+            });
+            QTimer::singleShot(at+17300,Qt::PreciseTimer,qApp,[]{
+                auto dlg=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+                if(dlg&&dlg->objectName()=="officialDialog")dlg->reject();
+            });
+            at+=18000;
+        }
+        QTimer::singleShot(at,qApp,&QApplication::quit);
+        return;
+    }
     if(webChatCheck&&qEnvironmentVariableIsSet("CLOUDLIVE_TEST_DOUYIN_FOLD")){
         select(2);
         QTimer::singleShot(7000,[=]{
@@ -205,6 +278,25 @@ void runSmoke(Catalog *cat,Room **rooms,std::function<void(int)> select,std::fun
             logResult(QString("wheel %1 down=%2 back=%3").arg(i).arg(moved).arg(cat->currentPage()==0&&tile->item.id==first));
             const auto room=qEnvironmentVariable(QString("CLOUDLIVE_TEST_ROOM_%1").arg(i).toLatin1().constData());
             if(QRegularExpression("^[0-9]{2,20}$").match(room).hasMatch()){
+                if(webChatCheck){
+                    auto timing=std::make_shared<QElapsedTimer>();
+                    timing->start();
+                    auto timer=new QTimer(chat);
+                    timer->setInterval(80);
+                    QObject::connect(timer,&QTimer::timeout,chat,[=]{
+                        auto volume=chat->window()->findChild<QWidget*>("volumeGroup");
+                        for(auto b:chat->window()->findChildren<QPushButton*>()){
+                            if(!b->isVisible()||!b->isEnabled()||
+                                (b->text()!="关注主播"&&b->text()!="取消关注"))continue;
+                            const auto dx=b->mapToGlobal(QPoint()).x()-volume->mapToGlobal(QPoint(volume->width(),0)).x();
+                            logResult(QString("relation %1 time=%2 dx=%3").arg(i).arg(timing->elapsed()).arg(dx));
+                            timer->stop();break;
+                        }
+                        if(timing->elapsed()>9300)timer->stop();
+                        if(!timer->isActive())timer->deleteLater();
+                    });
+                    timer->start();
+                }
                 logResult("room "+room);
                 cat->picked(Channel{room,"直播间回归测试",{},{}});
             }else{
@@ -227,6 +319,21 @@ void runSmoke(Catalog *cat,Room **rooms,std::function<void(int)> select,std::fun
     });
     for(int t:{16,18,28,36,38,48,56,58,62,71,76,82,87,91,94,98}){
         QTimer::singleShot(t*1000,[=]{
+            if(webChatCheck&&(t==18||t==38||t==58||t==71||t==82||t==98)){
+                int count=0,matched=0,buttons=0;
+                for(auto w:QApplication::topLevelWidgets()){
+                    if(w->objectName()!="followOverlay"||!w->isVisible())continue;
+                    count++;
+                    for(int i=0;i<3;i++){
+                        auto r=rooms[i];
+                        if(r->active&&QRect(r->mapToGlobal(QPoint()),r->size()).contains(w->frameGeometry()))matched++;
+                    }
+                    for(auto b:w->findChildren<QPushButton*>())if(b->isEnabled()&&b->isVisible())buttons++;
+                    if(t==82&&count==1&&qEnvironmentVariableIsSet("CLOUDLIVE_CAPTURE_PANELS"))w->grab().save("build/overlay-check.png");
+                }
+                if(t==18&&qEnvironmentVariableIsSet("CLOUDLIVE_CAPTURE_PANELS"))chat->window()->findChild<QWidget*>("transport")->grab().save("build/bar-check.png");
+                logResult(QString("overlays %1 count=%2 anchored=%3 buttons=%4").arg(t).arg(count).arg(matched).arg(buttons));
+            }
             if(t==16||t==36||t==56||t==76)
                 logResult(QString("restore %1 visible=%2").arg(t).arg(chat->isVisible()&&chat->isEnabled()&&chat->text()=="显示聊天"));
             cat->reader->runJavaScript("JSON.stringify([location.href==='about:blank',performance.getEntriesByType('resource').length])",[t](QVariant v){

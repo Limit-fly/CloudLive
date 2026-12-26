@@ -11,6 +11,11 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPixmapCache>
+#include <QBuffer>
+#include <QImageReader>
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
+#include <QThreadPool>
 #include <QRegularExpression>
 #include <QPointer>
 #include <QGridLayout>
@@ -65,7 +70,7 @@ Catalog::Catalog(QWidget *parent):QWidget(parent){
     for(auto b:{refresh,prev,next})foot->addWidget(b);
     connect(prev,&QPushButton::clicked,this,[this]{turnPage(-1);});
     connect(next,&QPushButton::clicked,this,[this]{turnPage(1);});
-    connect(refresh,&QPushButton::clicked,this,[this]{if(term.isEmpty())refreshed.remove(key);fetch();});
+    connect(refresh,&QPushButton::clicked,this,[this]{if(term.isEmpty())refreshed.remove(key);if(viewingFollows())invalidateFollows(site);fetch();});
     reader=new QWebView;
     reader->muteReader();
     // A directory has no playback surface. Park its native window outside the viewport.
@@ -199,7 +204,7 @@ void Catalog::fetch(){
         showPage();
         state->setText(uiText("正在搜索")+uiText(sites[site].name)+uiText("直播间和主播…"));
         auto q=QString::fromLatin1(QUrl::toPercentEncoding(term));
-        reader->setUrl(QUrl(sites[site].searchUrl.arg(q)));timer.start(350);return;
+        reader->setUrl(QUrl(sites[site].searchUrl.arg(q)));timer.start(180);return;
     }
     if(selected[site]<0){following();return;}
     // A room can be opened before the directory finishes scrolling. Reuse its
@@ -235,7 +240,7 @@ void Catalog::fetch(){
 }
 void Catalog::inspect(){
     bool searching=!term.isEmpty();
-    if(searching&&ticks>=36){finishSearch();return;}
+    if(searching&&loading.elapsed()>=12600){finishSearch();return;}
     if(!searching&&selected[site]<0){inspectFollowing();return;}
     ++ticks;
     if(!searching){
@@ -262,14 +267,16 @@ void Catalog::inspect(){
             target.append(Channel{id,obj["title"].toString(),obj["author"].toString(),obj["cover"].toString()});
         }
         if(!term.isEmpty()){
-            if(!list.isEmpty()&&ticks>=11)finishSearch();
+            if(!list.isEmpty()&&loading.elapsed()>=3800)finishSearch();
+            else if(!list.isEmpty()&&!painted)showPage();
             return;
         }
         // Paint the first page immediately while the directory reader scrolls for more.
         // Slow pages used to be cached permanently after returning just 15 cards.
         if(incoming.size()>=2*PageSize||(loading.elapsed()>=8100&&incoming.size()>=PageSize)){
             complete(incoming);
-        }else if(incoming.size()>=PageSize&&list.isEmpty()){
+        }else if((incoming.size()>=PageSize&&list.size()<PageSize)||
+                 (list.isEmpty()&&incoming.size()>=Columns&&loading.elapsed()>=550)){
             list=incoming;
             cache.insert(key,list);
             refreshed.remove(key);
@@ -325,13 +332,28 @@ void Catalog::showPage(){
         // A quick wheel gesture can pass several pages. Load only the settled page.
         QTimer::singleShot(page==0?0:90,this,[this,t,url,version=epoch]{
           if(version!=epoch)return;
-          get(url,[t](QByteArray data){
-            QPixmap image;
-            if(image.loadFromData(data)){
-                t->cover=image.scaled(680,420,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+          get(url,[this,t,version](QByteArray data){
+            if(data.isEmpty())return;
+            // Image decoding and scaling must not stall the UI during a page change.
+            static QThreadPool images;
+            images.setMaxThreadCount(3);
+            auto task=new QFutureWatcher<QImage>(this);
+            connect(task,&QFutureWatcher<QImage>::finished,this,[this,task,t,version]{
+                task->deleteLater();
+                if(epoch!=version||task->result().isNull())return;
+                t->cover=QPixmap::fromImage(task->result());
                 QPixmapCache::insert(t->item.cover,t->cover);
-            }
-            t->update();
+                t->update();
+            });
+            task->setFuture(QtConcurrent::run(&images,[data,stop=cancelled]()mutable{
+                if(stop->load())return QImage{};
+                QBuffer input(&data);input.open(QIODevice::ReadOnly);
+                QImageReader decoder(&input);
+                auto size=decoder.size();
+                if(size.isEmpty()||qint64(size.width())*size.height()>32000000)return QImage{};
+                if(size.width()>680||size.height()>420)decoder.setScaledSize(size.scaled(680,420,Qt::KeepAspectRatio));
+                return decoder.read();
+            }));
           });
         });
     }

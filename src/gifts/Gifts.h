@@ -10,7 +10,7 @@ class Gifts: public QWidget {
 public:
     Gifts();
     void bind(Room *room,int site);
-    void openPanel(bool member,Room *target,int platform);
+    void openPanel(bool member,Room *target,int platform,bool club=false);
 private:
     Room *room=nullptr;
     int site=-1,revision=-1,serial=0;

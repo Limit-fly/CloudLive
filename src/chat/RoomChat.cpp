@@ -9,7 +9,6 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QPointer>
-#include <QRegularExpression>
 
 RoomChat::RoomChat(Room *source,int platform,QWidget *parent):QWidget(parent),room(source),site(platform){
     setObjectName("roomChat");
@@ -211,13 +210,9 @@ void RoomChat::submitDraft(bool replace){
     if(!room->playing||room->web->isLoading()){
         finish(uiText("请等待当前直播间加载完成"));return;
     }
-    // Bilibili redirects a numeric room to its public short alias.
-    QString target=boundId;
-    const QUrl url=room->web->url();
-    if(site==0&&url.host()==sites[0].host){
-        const auto match=QRegularExpression("^/(?:blanc/)?([0-9]+)/?$").match(url.path());
-        if(match.hasMatch())target=match.captured(1);
-    }
+    // Both Bilibili and Douyu may redirect a numeric room to a short alias.
+    const auto target=room->activeId();
+    if(target.isEmpty()){finish(uiText("直播间地址已变化，请重新选房"));return;}
     sending=true;draft->setReadOnly(true);send->setEnabled(false);send->setText(uiText("提交中"));
     const auto args=QJsonDocument(QJsonArray{sites[site].host,target,text,replace}).toJson(QJsonDocument::Compact);
     const auto id=epoch;

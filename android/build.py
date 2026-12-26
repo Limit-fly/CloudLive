@@ -23,7 +23,7 @@ def build(d):
     strings=json.loads((root/'resources/en.json').read_text(encoding='utf8'))
     strings.update(json.loads((base/'en.json').read_text(encoding='utf8')))
     (assets/'en.json').write_text(json.dumps(strings,ensure_ascii=False),encoding='utf8')
-    for path in ('playback/player','playback/controls','chat/chatFeed','chat/chatLimit','chat/chatSend','catalog/search','catalog/catalog','catalog/following','gifts/gifts','gifts/giftSheet','gifts/commerce','chat/chat','account/login','webTheme'):
+    for path in ('playback/player','playback/controls','chat/chatFeed','chat/chatLimit','chat/chatSend','catalog/search','catalog/catalog','catalog/following','gifts/gifts','gifts/giftSheet','gifts/commerce','chat/chat','account/login','account/relation','account/club','webTheme'):
         shutil.copy(root/'src/web'/(path+'.js'),assets)
     for site in ('bilibili','douyu','douyin'):
         for f in (root/'src/platforms'/site).rglob('*.js'):

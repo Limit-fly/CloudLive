@@ -77,7 +77,8 @@ void Identity::request(){
     pending=true;
     paint();
     timeout.start(18000);
-    poll.start(500);
+    poll.start(190);
+    QTimer::singleShot(2900,this,[this,id=epoch]{if(pending&&id==epoch)poll.setInterval(500);});
     web->stop();
     QUrl url=sites[site].identityUrl;
     url.setQuery("_="+QString::number(QDateTime::currentMSecsSinceEpoch()));

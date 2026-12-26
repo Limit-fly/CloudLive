@@ -72,10 +72,10 @@ final class Directory {
             int polls;
             public void run(){
                 if(w.dead)return;
-                if(++polls>35){w.dispose();timeout.run();return;}
-                w.js(code,raw->{if(accept.test(raw))w.dispose();else pane.postDelayed(this,550);});
+                if(++polls>43){w.dispose();timeout.run();return;}
+                w.js(code,raw->{if(accept.test(raw))w.dispose();else pane.postDelayed(this,polls<10?215:550);});
             }
-        },650);
+        },230);
         pane.postDelayed(()->{if(!w.dead){w.dispose();timeout.run();}},23000);
     }
     void follow(){

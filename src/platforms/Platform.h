@@ -5,6 +5,7 @@ struct Channel {
     QString id,title,author,cover;
     bool live=true,personal=false;
     QString watched;
+    bool fromFollowing=false;
 };
 struct Category { QString name,key,group; };
 struct RoomListRequest {

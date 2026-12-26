@@ -1,11 +1,11 @@
 (()=>{
  if(window.cloudChat)return;
  let enabled=false, below=false, panel=null,collapsed=false;
- let folded=false,reopen=false,handle=null;
+ let folded=false,reopen=false,handle=null,foldButton=null;
  const douyin=location.hostname==="live.douyin.com";
  const style=document.createElement("style");
  style.textContent=`
- html.cloud-watch body *:not(#cloud-chat-reopen):not(#cloud-chat-overlay):not(#cloud-comments):not(#cloud-comments *):not([data-cloud-video]):not([data-cloud-picture]):not([data-cloud-picture] *):not([data-cloud-chat]):not([data-cloud-chat] *){visibility:hidden!important}
+ html.cloud-watch body *:not(#cloud-chat-fold):not(#cloud-chat-reopen):not(#cloud-chat-overlay):not(#cloud-comments):not(#cloud-comments *):not([data-cloud-video]):not([data-cloud-picture]):not([data-cloud-picture] *):not([data-cloud-chat]):not([data-cloud-chat] *){visibility:hidden!important}
  html.cloud-watch #cloud-chat-overlay[data-cloud-layer]{
    position:fixed!important;inset:0 0 auto auto!important;box-sizing:border-box!important;
    display:flex!important;flex-direction:column!important;gap:8px!important;
@@ -54,19 +54,43 @@
    visibility:hidden!important;pointer-events:none!important;
  }
  [data-cloud-chat]#chatroom{background:#1d1e25!important;color:white}
- html.cloud-watch body button#cloud-chat-reopen[data-cloud-layer]{
+ html.cloud-watch body button:is(#cloud-chat-reopen,#cloud-chat-fold)[data-cloud-layer]{
    all:initial!important;position:fixed!important;inset:10px 8px auto auto!important;
    display:grid!important;place-items:center!important;visibility:visible!important;
    pointer-events:auto!important;cursor:pointer!important;z-index:2147483647!important;
    width:36px!important;height:36px!important;border-radius:12px!important;
    background:#20212ace!important;color:white!important;font:24px/1 "Segoe UI",sans-serif!important;
  }
- html.cloud-watch body button#cloud-chat-reopen[data-cloud-layer]:is(:hover,:focus-visible){
+ html.cloud-watch body button:is(#cloud-chat-reopen,#cloud-chat-fold)[data-cloud-layer]:is(:hover,:focus-visible){
    background:#ef3649!important;outline:1px solid white!important;
+ }
+ html.cloud-watch body button#cloud-chat-fold[data-cloud-layer]{
+   inset:50% var(--chat-width) auto auto!important;transform:translateY(-50%)!important;
+   width:20px!important;height:48px!important;border-radius:10px 0 0 10px!important;
  }
  `;
  document.head.append(style);
+ function dockFoldButton(on){
+   if(!on){
+     if(foldButton){window.cloudLayer.close(foldButton);foldButton.remove();foldButton=null}
+     return;
+   }
+   if(!foldButton){
+     foldButton=document.createElement("button");
+     foldButton.type='button';foldButton.id='cloud-chat-fold';foldButton.textContent='›';
+     foldButton.title=document.documentElement.lang.startsWith('en')?'Hide chat':'隐藏聊天';
+     foldButton.setAttribute('aria-label',foldButton.title);
+     foldButton.onclick=e=>{e.preventDefault();e.stopPropagation();foldDock()};
+     document.body.append(foldButton);
+   }
+   window.cloudLayer.open(foldButton);
+ }
+ function foldDock(){
+   if(!enabled||!panel||below)return;
+   folded=true;collapsed=true;below=true;dockFoldButton(false);tick();
+ }
  function close(){
+   dockFoldButton(false);
    shareObserver.disconnect();watchedHeader=null;
    document.documentElement.style.setProperty('--chat-width','0px');
    if(panel){
@@ -130,9 +154,11 @@
         control.parentElement?.textContent.includes('在线观众')));
  }
  window.addEventListener('click',e=>{
-   if(!enabled||!(e.target instanceof Element)||!douyinFold(e.target))return;
+   if(!enabled||below||!panel||!(e.target instanceof Element))return;
+   const native=panel.id==='aside-area-vm'&&e.target.closest('#aside-area-toggle-btn,.aside-area-toggle-btn .btn-slider');
+   if(!native&&!douyinFold(e.target))return;
    e.preventDefault();e.stopImmediatePropagation();
-   folded=true;collapsed=true;below=true;tick();
+   foldDock();
  },true);
  // Use one state for a site's own collapse action and the native toolbar.
  document.addEventListener('click',e=>{
@@ -144,7 +170,8 @@
    const near=Math.abs(edge.left+edge.width/2-panel.getBoundingClientRect().left)<44;
    if(!/(收起|隐藏|关闭)(右侧|右边)?(聊天|互动栏|侧栏|弹幕栏)/.test(label)&&
      !(near&&/collapse|asideToggle|收起侧边栏/i.test(String(control.className)+label)))return;
-   e.preventDefault();e.stopImmediatePropagation();collapse();
+   if(below)return;
+   e.preventDefault();e.stopImmediatePropagation();foldDock();
  },true);
  function tick(){
    if(!enabled)return;
@@ -165,6 +192,7 @@
      window.cloudLayer.open(panel);
      if(getComputedStyle(panel).display==='none')panel.style.setProperty('display','block','important');
    }
+   dockFoldButton(!below&&['aside-area-vm','js-player-asideMain'].includes(panel.id));
    if(below)return;
    if(douyin&&panel.id==='chatroom')hideShareIcon();
    if(panel.hasAttribute('popover')&&!panel.matches(':popover-open')){collapse();return}

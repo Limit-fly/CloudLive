@@ -18,6 +18,7 @@
 #include "Smoke.h"
 #include "account/Account.h"
 #include "account/Identity.h"
+#include "account/FollowControls.h"
 #include "playback/PlaybackBar.h"
 #include "gifts/Gifts.h"
 #include <QPointer>
@@ -242,6 +243,21 @@ int main(int argc,char **argv){
     auto mute=button(controlsRow,uiText("静音"));
     mute->setObjectName("masterMute");
     auto playback=new PlaybackBar(controlsRow,test);
+    auto actions=new QHBoxLayout;
+    actions->setSpacing(controlsRow->spacing());
+    controlsRow->insertLayout(controlsRow->indexOf(controls->findChild<QWidget*>("volumeGroup"))+1,actions);
+    FollowControls *relations[3];
+    for(int i=0;i<3;++i){
+        auto follow=button(actions,uiText("关注主播"));
+        auto club=button(actions,uiText("粉丝团"));
+        follow->setFixedHeight(34);club->setFixedHeight(34);
+        club->setObjectName("fanClub");
+        relations[i]=new FollowControls(follow,club,stage->rooms[i]);
+        relations[i]->invalidate=[cat,i]{cat->invalidateFollows(i);};
+        QObject::connect(club,&QPushButton::clicked,&window,[&,i]{
+            if(stage->rooms[i]->active)gifts->openPanel(true,stage->rooms[i],i,true);
+        });
+    }
     auto floating=new FullscreenControls(stage,bar,controls,playback,mute);
     fullscreen.setControls(floating);
     auto retry=button(bar,uiText("重试"));
@@ -370,6 +386,7 @@ int main(int argc,char **argv){
         mute->setText(multi?(mute->isChecked()?uiText("恢复全部"):uiText("全部静音")):(mute->isChecked()?uiText("取消静音"):uiText("静音")));
         chat->setToolTip(multi?uiText("显示或隐藏主画面聊天栏  Ctrl+H"):uiText("显示或隐藏聊天栏  Ctrl+H"));
         if(picker>=0){
+            for(auto control:relations)control->bind(nullptr,-1);
             playback->bind(nullptr,-1);
             cat->browse(picker);
             return;
@@ -390,6 +407,7 @@ int main(int argc,char **argv){
             const bool visible=multi?strip->chat->isChecked():singleChat;
             r->present(!mute->isChecked()&&(!multi||!strip->mute->isChecked()),visible,lead==i&&(!visible||(!multi&&overlayChat))&&!fit->isChecked(),multi,!multi&&overlayChat);
         }
+        for(int i=0;i<3;++i)relations[i]->bind(order.contains(i)?stage->rooms[i]:nullptr,i,multi);
         const int controlled=stage->immersive?floating->platform():lead;
         playback->bind(stage->rooms[controlled],controlled);
         if(giftToggle->isChecked()&&!stage->immersive)gifts->bind(stage->rooms[lead],lead);
@@ -438,6 +456,7 @@ int main(int argc,char **argv){
     QObject::connect(&tabs,&QButtonGroup::idClicked,[&](int index){
         const bool same=tab==index;
         select(index);
+        if(same&&picker>=0&&cat->viewingFollows()){cat->invalidateFollows(picker);cat->category(-1);}
         if(same&&identity&&!identity->checking())identity->select(picker>=0?picker:lead,true);
     });
     QObject::connect(primary,qOverload<int>(&QComboBox::activated),[&](int index){
@@ -546,6 +565,7 @@ int main(int argc,char **argv){
     auto openAccount=[&]{
         const int site=picker>=0?picker:lead;
         OperationLog::write("login.open",site);
+        cat->invalidateFollows(site);
         bool opened=showAccount(&window,site,loginTest,identity);
         if(identity)identity->select(site,true);
         if(picker>=0&&cat->viewingFollows())cat->category(-1);
@@ -565,6 +585,7 @@ int main(int argc,char **argv){
     QObject::connect(signIn,&QAction::triggered,openAccount);
     QObject::connect(refreshStatus,&QAction::triggered,[&]{
         OperationLog::write("login.refresh",currentSite());
+        cat->invalidateFollows(currentSite());
         identity->select(currentSite(),true);
         if(picker>=0&&cat->viewingFollows())cat->category(-1);
     });
@@ -573,6 +594,7 @@ int main(int argc,char **argv){
         if(QMessageBox::question(&window,uiText("退出登录"),
             uiText("仅退出云上直播中的")+uiText(sites[i].name)+uiText("账号？其他平台和外部浏览器不受影响。当前平台的页面将重新加载。"),
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+        cat->invalidateFollows(i);
         const bool follows=picker>=0&&cat->viewingFollows();
         const bool history=picker>=0&&cat->viewingHistory();
         if(history)cat->cancel();

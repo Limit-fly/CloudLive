@@ -21,6 +21,19 @@ public:
     std::function<bool(int)> playbackKey;
     void fullscreenChat(bool show){present(sound,show,true,false,true);}
 
+    // Some public room numbers redirect to a canonical numeric address.
+    // Bind interactive controls to the loaded address on this platform.
+    QString activeId()const{
+        if(!active||!web)return {};
+        const auto url=web->url();
+        if(url.scheme()!="https"||url.host()!=site.host||url.port(443)!=443)return {};
+        auto path=url.path();
+        if(path.endsWith('/'))path.chop(1);
+        if(site.host=="live.bilibili.com"&&path.startsWith("/blanc/"))path.remove(0,6);
+        const QString id=path.mid(1);
+        for(const auto ch:id)if(ch<'0'||ch>'9')return {};
+        return id==current.id||site.host!="live.douyin.com"?id:QString();
+    }
     bool prepared()const{return ready;}
     int revision()const{return generation;}
     bool playing=false,active=false;

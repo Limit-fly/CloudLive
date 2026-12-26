@@ -9,19 +9,25 @@
 #include <QSet>
 
 void Catalog::following(){
+    const auto &snapshot=recent[site];
+    if(snapshot.age.isValid()&&snapshot.age.elapsed()<15000){
+        online=snapshot.live;offline=snapshot.away;showFollowing();return;
+    }
     showPage();
     state->setText(uiText("正在同步关注列表…"));
     reader->setUrl(sites[site].followingUrl);
-    timer.start(500);
+    timer.start(160);
 }
 
 void Catalog::inspectFollowing(){
-    if(site==2&&ticks==26){
+    if(loading.elapsed()>3000&&timer.interval()<400)timer.setInterval(450);
+    if(site==2&&loading.elapsed()>=13000&&ticks>=0){
+        ticks=-1;
         ++epoch;
         state->setText(uiText("抖音关注加载较慢，正在重新连接…"));
         reader->reload();
     }
-    if(++ticks>65){
+    if(loading.elapsed()>32500){
         cancel();
         state->setText(uiText("关注列表加载超时，请检查登录状态后刷新"));
         return;
@@ -33,7 +39,7 @@ void Catalog::inspectFollowing(){
         if(!guard||version!=epoch||!timer.isActive())return;
         auto data=result.toMap();
         if(data.isEmpty())return;
-        if(site==2&&data.contains("error")&&ticks<=26)return;
+        if(site==2&&data.contains("error")&&ticks>=0)return;
         cancel();
         if(data.contains("error")){
             state->setText(data["error"].toString()=="guest"?uiText("请登录后查看关注列表"):uiText("关注同步失败，请稍后刷新"));
@@ -52,14 +58,21 @@ void Catalog::inspectFollowing(){
             auto author=o["author"].toString().left(80);
             auto title=o["title"].toString().left(160);
             (live?online:offline).append(Channel{id,live&&!title.isEmpty()?title:author,
-                live?author:QString(),o["cover"].toString(),live,true});
+                live?author:QString(),o["cover"].toString(),live,true,{},true});
         }
-        loadedFollows=true;
-        liveGroup->setText(QString(uiText("正在直播  %1")).arg(online.size()));
-        offlineGroup->setText(QString(uiText("暂未开播  %1")).arg(offline.size()));
-        groups->show();
-        displayGroup(!online.isEmpty()||offline.isEmpty());
+        if(!partial){
+            recent[site].live=online;recent[site].away=offline;
+            recent[site].age.start();
+        }
+        showFollowing();
     });
+}
+void Catalog::showFollowing(){
+    loadedFollows=true;
+    liveGroup->setText(QString(uiText("正在直播  %1")).arg(online.size()));
+    offlineGroup->setText(QString(uiText("暂未开播  %1")).arg(offline.size()));
+    groups->show();
+    displayGroup(!online.isEmpty()||offline.isEmpty());
 }
 
 void Catalog::displayGroup(bool live){

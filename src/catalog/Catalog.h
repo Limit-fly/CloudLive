@@ -27,6 +27,7 @@ public:
     explicit Catalog(QWidget *parent);
     std::function<void(Channel)> picked;
     void browse(int platform);
+    void invalidateFollows(int index){if(index>=0&&index<3)recent[index]={};}
     void startWithFollowing(){for(int &index:selected)index=-1;}
     void cancel();
     void category(int index);
@@ -68,7 +69,12 @@ private:
     QPushButton *liveGroup,*offlineGroup;
     QList<Channel> online,offline;
     bool partial=false;
+    struct Snapshot {
+        QList<Channel> live,away;
+        QElapsedTimer age;
+    } recent[3];
     void following();
+    void showFollowing();
     void inspectFollowing();
     void displayGroup(bool live);
     QLabel *state;

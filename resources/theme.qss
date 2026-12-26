@@ -177,3 +177,10 @@ QToolTip {background:white;color:#454858;border:1px solid #e9eaf0;border-radius:
 #emojiPopup[floating="true"] #emojiStrip QPushButton {background:transparent;color:white}
 #emojiPopup[floating="true"] #emojiStrip QPushButton:hover,#emojiPopup[floating="true"] QPushButton:hover {background:rgba(255,255,255,55);color:white}
 #emojiPopup[floating="true"] #emojiStrip QPushButton:checked {background:rgba(221,29,59,216);color:white}
+
+#followOverlay {background:transparent;border:none}
+#followOverlay QPushButton {color:white;background:rgba(0,0,0,1);border:0;border-radius:16px;font-weight:bold;padding:0 8px}
+#followOverlay QPushButton:checked {background:rgba(0,0,0,1);color:white}
+#followOverlay QPushButton:hover {background:rgba(28,30,39,202);color:white}
+#followOverlay QPushButton:pressed {background:#ef3649;color:white}
+#followOverlay QPushButton:disabled {color:rgba(255,255,255,190);background:rgba(0,0,0,1)}

@@ -52,7 +52,7 @@ final class CatalogPager {
             web.failed=()->finish(request,false);
             web.loadUrl(d.site.directory(group,search,page+1));
         }else advance();
-        d.pane.postDelayed(()->poll(request,0,rooms.size()),450);
+        d.pane.postDelayed(()->poll(request,0,rooms.size()),180);
         d.pane.postDelayed(()->finish(request,false),20000);
     }
     private void advance(){
@@ -80,7 +80,7 @@ final class CatalogPager {
                 if(rows.length()>0&&attempt%3==1)advance();
             }catch(JSONException ignored){}
             if(attempt>=(start==0?32:14)){finish(request,false);return;}
-            d.pane.postDelayed(()->poll(request,attempt+1,start),500);
+            d.pane.postDelayed(()->poll(request,attempt+1,start),attempt<5?240:500);
         });
     }
     private void finish(int request,boolean end){

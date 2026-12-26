@@ -23,6 +23,9 @@
     <file alias="douyu/search.js">../src/platforms/douyu/catalog/search.js</file>
     <file alias="login.js">../src/web/account/login.js</file>
     <file alias="catalog.js">../src/web/catalog/catalog.js</file>
+    <file alias="removeFollow.js">../src/platforms/douyin/account/remove.js</file>
+    <file alias="relation.js">../src/web/account/relation.js</file>
+    <file alias="club.js">../src/web/account/club.js</file>
     <file alias="following.js">../src/web/catalog/following.js</file>
     <file alias="search.js">../src/web/catalog/search.js</file>
     <file alias="chat.js">../src/web/chat/chat.js</file>

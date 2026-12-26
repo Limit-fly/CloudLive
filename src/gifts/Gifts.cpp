@@ -174,13 +174,13 @@ void Gifts::poll(){
         return;
     }
     if(!room->prepared()||pending)return;
+    QString bootstrap;
     if(!started){
         started=true;
-        room->web->runJavaScript("window.cloudReadBag="+QString(bag->isChecked()?"true":"false")+";"+scriptText("gifts"));
-        return;
+        bootstrap="window.cloudReadBag="+QString(bag->isChecked()?"true":"false")+";"+scriptText("gifts")+"\n;";
     }
     pending=true;
-    room->web->runJavaScript("window.cloudGifts?.read()",[this,guard=QPointer<Gifts>(this),token=serial](QVariant value){
+    room->web->runJavaScript(bootstrap+"window.cloudGifts?.read()",[this,guard=QPointer<Gifts>(this),token=serial](QVariant value){
         if(!guard||token!=serial)return;
         pending=false;
         if(sending||room->revision()!=revision)return;
