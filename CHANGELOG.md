@@ -1,5 +1,22 @@
 # 云上直播更新记录
 
+## v1.1.10 · Windows x64
+
+### 多显示器与系统托盘
+
+- **记住上次使用的屏幕。** 例如，在 2 号屏退出播放器后，下次启动会在 2 号屏最大化。找不到原显示器时，窗口会回到主屏。
+- **自定义关闭方式。** 点击窗口关闭按钮，可选择「最小化到托盘」或「退出程序」。勾选「记住我的选择」后，下次关闭直接执行所选操作。
+- **随时修改选择。** 在账号菜单或托盘右键菜单的「关闭窗口时」中，可切换关闭方式或恢复「每次询问」。
+
+收起到托盘后，直播会继续播放并使用流量。点击托盘图标可恢复窗口。要停止播放并关闭程序，请右键点击托盘图标，选择「退出程序」。
+
+### 下载与升级
+
+- [安装版 CloudLive-Setup-x64.exe](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.10/CloudLive-Setup-x64.exe) 支持选择安装目录和桌面快捷方式。
+- [绿色版 CloudLive-Portable-x64.zip](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.10/CloudLive-Portable-x64.zip) 完整解压后运行 CloudLive.exe。
+- 手动升级前请彻底退出播放器，覆盖安装或完整解压至原目录。请勿先卸载，以保留登录状态、观看历史和设置。
+- 可下载 [SHA256SUMS.txt](https://github.com/Limit-fly/CloudLive/releases/download/v1.1.10/SHA256SUMS.txt) 核对两个文件的校验值。
+
 ## v1.1.9 · Windows x64
 
 - 修复 B 站、斗鱼和抖音网页版聊天栏四角露出底层背景的问题。固定侧栏边界，避免输入时底部横向滚动条挤动画面，保留消息列表纵向滚动和输入框圆角。

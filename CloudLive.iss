@@ -2,7 +2,7 @@
 [Setup]
 AppId=Limit-fly.CloudLive
 AppName={#Name}
-AppVersion=1.1.9
+AppVersion=1.1.10
 AppPublisher=Limit-fly
 AppPublisherURL=https://github.com/Limit-fly/CloudLive
 DefaultDirName={localappdata}\Programs\CloudLive

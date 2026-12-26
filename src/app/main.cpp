@@ -4,6 +4,8 @@
 #include "history/WatchHistory.h"
 #include "update/Update.h"
 #include "Version.h"
+#include "WindowScreen.h"
+#include "Tray.h"
 #include "RuntimeDialog.h"
 #include "core/OperationLog.h"
 #include <QDesktopServices>
@@ -56,6 +58,17 @@ int main(int argc,char **argv){
     auto path=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     if(path.isEmpty())return 10;
     const QByteArray option=argc==2?QByteArray(argv[1]):QByteArray();
+    if(option=="--screen-check"||option=="--tray-check"){
+        QApplication app(argc,argv);
+        if(option=="--tray-check"){
+            QFile css(":/theme.qss");
+            if(css.open(QFile::ReadOnly))app.setStyleSheet(QString::fromUtf8(css.readAll()));
+            extern int checkTray();
+            return checkTray();
+        }
+        extern int checkWindowScreen();
+        return checkWindowScreen();
+    }
     const bool webChatCheck=option=="--webchat-check";
     const bool playbackCheck=option=="--playback-check";
     const bool accountCheck=playbackCheck||option=="--account-check"||option=="--identity-check";
@@ -483,6 +496,7 @@ int main(int argc,char **argv){
         OperationLog::start();
         QObject::connect(&app,&QApplication::aboutToQuit,[]{OperationLog::write("app.exit");});
         Update::attach(&window,menu);
+        attachTray(window,config,menu);
         auto logs=menu->addAction("打开日志目录");
         QObject::connect(logs,&QAction::triggered,[]{QDesktopServices::openUrl(QUrl::fromLocalFile(OperationLog::directory()));});
     }
@@ -566,7 +580,8 @@ int main(int argc,char **argv){
         window.setAttribute(Qt::WA_ShowWithoutActivating);
         window.resize(1200,740);
         window.show();
-    }else window.showMaximized();
+    }else if(test)window.showMaximized();
+    else WindowScreen::show(window,config);
     instance.attach(&window);
     if(playbackCheck){
         extern void runPlaybackCheck(Catalog*,Room**,QComboBox*,std::function<void(int)>);

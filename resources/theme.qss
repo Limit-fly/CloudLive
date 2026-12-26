@@ -137,6 +137,7 @@ QToolTip {background:white;color:#454858;border:1px solid #e9eaf0;border-radius:
 #updateBox QPushButton {border-radius:17px;padding:0 8px}
 #updateBox #accent {background:#ed3649;color:white;border:0}
 #updateBox #accent:hover {background:#d92440}
+#updateBox #rememberClose {background:transparent;color:#535868;padding:3px 0;spacing:8px}
 
 #updateBox QProgressBar {border:none;background:#f2f2f7;border-radius:4px}
 #updateBox QProgressBar::chunk {background:#ed3649;border-radius:4px}

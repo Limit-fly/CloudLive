@@ -8,7 +8,7 @@ set(SDK "${CMAKE_SOURCE_DIR}/build/compat/sdk/build/native")
 add_executable(CloudLive WIN32
     resources/CloudLive.rc resources/assets.qrc
     src/account/Account.cpp src/account/Identity.cpp src/account/LoginPopup.cpp src/account/LoginQr.cpp
-    src/app/main.cpp src/app/RuntimeDialog.cpp
+    src/app/main.cpp src/app/RuntimeDialog.cpp src/app/WindowScreen.cpp src/app/Tray.cpp
     src/browser/Browser.cpp src/browser/Scripts.cpp src/browser/SessionStore.cpp
     src/catalog/Catalog.cpp src/catalog/Categories.cpp src/catalog/Following.cpp src/catalog/Tile.cpp
     src/chat/EmojiCache.cpp src/chat/EmojiPicker.cpp src/chat/RoomChat.cpp
@@ -22,6 +22,7 @@ add_executable(CloudLive WIN32
     src/playback/Fullscreen.cpp src/playback/FullscreenControls.cpp src/playback/PlaybackBar.cpp src/playback/Room.cpp src/playback/Stage.cpp
     src/update/Release.cpp src/update/Update.cpp
     tests/native/AccountCheck.cpp tests/native/ChatCheck.cpp tests/native/LoginCheck.cpp tests/native/PlaybackCheck.cpp tests/native/SessionCheck.cpp tests/native/Smoke.cpp
+    tests/native/WindowScreenCheck.cpp tests/native/TrayCheck.cpp
 )
 # Localized MSVC /showIncludes can be misread by Ninja. Keep project headers
 # explicit so a layout change never leaves callers allocating an older type.
