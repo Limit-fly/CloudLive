@@ -23,6 +23,7 @@
     <file alias="douyu/identity.js">../src/platforms/douyu/account/identity.js</file>
     <file alias="douyu/search.js">../src/platforms/douyu/catalog/search.js</file>
     <file alias="login.js">../src/web/account/login.js</file>
+    <file alias="loginQrState.js">../src/web/account/loginQrState.js</file>
     <file alias="catalog.js">../src/web/catalog/catalog.js</file>
     <file alias="removeFollow.js">../src/platforms/douyin/account/remove.js</file>
     <file alias="relation.js">../src/web/account/relation.js</file>

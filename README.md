@@ -8,7 +8,9 @@
 
 ## Windows 版
 
-[下载安装版与绿色版](https://github.com/Limit-fly/CloudLive/releases/latest) · [v1.1.18 更新说明](https://github.com/Limit-fly/CloudLive/releases/tag/v1.1.18) · [使用说明](使用说明.md)
+[下载安装版与绿色版](https://github.com/Limit-fly/CloudLive/releases/latest) · [v1.1.19 更新说明](https://github.com/Limit-fly/CloudLive/releases/tag/v1.1.19) · [使用说明](使用说明.md)
+
+三个平台的登录二维码过期后会自动刷新。用对应平台的手机应用扫描当前二维码，在手机上确认后，软件核实登录成功就会自动关闭扫码窗口。
 
 ## 快速开始
 

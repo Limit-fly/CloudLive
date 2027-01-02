@@ -15,6 +15,7 @@
 #include <QScreen>
 #include <QFile>
 #include <QRegularExpression>
+#include <QElapsedTimer>
 
 bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     QDialog dialog(parent);
@@ -72,6 +73,9 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     });
     int tries=0,epoch=0,missing=0;
     bool clicked=false,pending=false,shown=false,all=false,ready=false;
+    QElapsedTimer qrAge,lastRefresh;
+    int failures=0;
+    bool waitingPhone=false,refreshing=false,expired=false;
     auto park=[&]{surface->setGeometry(-1500,0,full.width(),full.height());};
     auto display=[&](bool expanded){
         all=expanded;
@@ -88,6 +92,8 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     };
     auto reset=[&]{
         ++epoch;
+        waitingPhone=expired=false;
+        qrAge.invalidate();
         tries=missing=0;clicked=pending=shown=ready=false;
         done->setEnabled(false);
         code->setText(all?uiText("正在加载登录选项…"):uiText("正在获取二维码…"));
@@ -112,7 +118,9 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
         OperationLog::write("login.verify",platform);
     };
     QObject::connect(done,&QPushButton::clicked,&dialog,verify);
-    QObject::connect(retry,&QPushButton::clicked,&dialog,reset);
+    QObject::connect(retry,&QPushButton::clicked,&dialog,[&]{
+        failures=0;refreshing=false;reset();
+    });
     QObject::connect(web,&QWebView::loginError,&dialog,[&](int status){
         ++epoch;
         poll.stop();
@@ -120,6 +128,13 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
         park();
         done->setEnabled(false);
         record("navigation-error "+QString::number(status));
+        if(!shown&&!all&&!waitingPhone&&failures<2&&(status==7||status==9||status==13)){
+            code->setText(uiText("连接失败，正在自动重试…"));
+            QTimer::singleShot(1500*(++failures),&dialog,[&,version=epoch]{
+                if(version==epoch&&!all&&!shown)reset();
+            });
+            return;
+        }
         code->setText(status==7?uiText("连接超时"):status==13?uiText("域名解析失败"):
             status>0&&status<=5?uiText("证书验证失败"):uiText("无法连接登录服务"));
         hint->setText(QString(uiText("请检查网络及系统代理后重新加载（%1）")).arg(status));
@@ -129,6 +144,40 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
         ++epoch;pending=ready=false;
         park();
         code->setText(uiText("正在更新登录状态…"));
+    });
+    QObject::connect(web,&QWebView::loginQrState,&dialog,[&](int revision,const QString &state){
+        if(revision!=epoch||!poll.isActive()||all||!ready)return;
+        if(state=="scanned"||state=="verifying"){
+            if(!waitingPhone){
+                waitingPhone=true;
+                ++epoch;pending=false;
+                code->setText(uiText(state=="scanned"?"请在手机上确认登录":"正在核对扫码状态…"));
+                hint->setText(uiText("正在更新登录状态…"));
+            }
+            return;
+        }
+        if(state=="expired"||state=="renewing"){
+            if(!expired){
+                ++epoch;pending=false;expired=refreshing=true;
+                code->setText(uiText("二维码已过期，正在自动刷新…"));
+                hint->setText(uiText("请稍候"));
+                OperationLog::write("login.qr_expired",platform,qrAge.isValid()?qrAge.elapsed():-1);
+            }
+            // Prefer the site's own refresh. A stuck prompt can reload only
+            // the QR-only page, never the expanded form or a challenge.
+            if(state=="expired"&&(!lastRefresh.isValid()||lastRefresh.elapsed()>15000)){
+                lastRefresh.start();
+                reset();
+            }
+            return;
+        }
+        if(state=="updated"||expired||waitingPhone){
+            ++epoch;pending=waitingPhone=expired=false;
+            refreshing=true;
+            code->setText(uiText("二维码正在更新…"));
+            hint->setText(uiText("请稍候"));
+            tries=0;
+        }
     });
     QObject::connect(&poll,&QTimer::timeout,&dialog,[&]{
         if(!shown && ++tries>55){
@@ -160,6 +209,7 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
                     if(all)display(true);
                 }
                 if(box[4].toBool()&&!all)display(true);
+                if(!box[4].toBool())web->checkLoginQr(epoch);
                 if(all){
                     shown=true;
                     done->setEnabled(true);
@@ -173,17 +223,22 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
                     }
                     return;
                 }
-                if(pending||(shown && ++tries%4))return;
+                if(pending||waitingPhone||expired||(shown&&!refreshing&&++tries%6))return;
                 pending=true;
                 QRectF rect(box[0].toDouble(),box[1].toDouble(),box[2].toDouble(),box[3].toDouble());
                 web->preview([&,rect,version](QImage frame){
                     if(version!=epoch||!poll.isActive())return;
                     pending=false;
-                    if(all)return;
+                    if(all||waitingPhone||expired)return;
                     auto qr=loginQr(frame,rect);
                     if(qr.isNull()){
-                        if(shown)code->setText(uiText("请在手机确认，或重新加载二维码"));
+                        if(shown&&!refreshing)code->setText(uiText("正在核对扫码状态…"));
                         return;
+                    }
+                    if(!shown||refreshing){
+                        OperationLog::write(refreshing?"login.qr_renewed":"login.qr_ready",platform);
+                        qrAge.start();failures=0;refreshing=false;
+                        if(!test)poll.setInterval(320);
                     }
                     shown=true;
                     code->setPixmap(QPixmap::fromImage(qr.scaled(208,208,Qt::KeepAspectRatio,Qt::FastTransformation)));

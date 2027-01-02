@@ -11,12 +11,13 @@
 #include <WebView2.h>
 #include <QCoreApplication>
 #include <vector>
+#include <algorithm>
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
 
 struct QWebView::State {
     bool silent=false,gift=false;
-    std::vector<ComPtr<ICoreWebView2Frame2>> testFrames;
+    std::vector<ComPtr<ICoreWebView2Frame2>> loginFrames;
     QString loginHost,checkoutHost;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
@@ -137,7 +138,7 @@ void QWebView::init(){
                 view->AddScriptToExecuteOnDocumentCreated(
                     LR"(if(top===window && ['www.douyu.com','live.bilibili.com','live.douyin.com'].includes(location.hostname))performance.setResourceTimingBufferSize(3000))",nullptr);
             if(!self->d->loginHost.isEmpty()){
-                if(QCoreApplication::arguments().value(1)=="--login-test"){
+                if(self->d->loginHost=="www.douyu.com"){
                     ComPtr<ICoreWebView2_4> browser;
                     if(SUCCEEDED(view.As(&browser))){
                         browser->add_FrameCreated(Callback<ICoreWebView2FrameCreatedEventHandler>(
@@ -145,7 +146,7 @@ void QWebView::init(){
                                 ComPtr<ICoreWebView2Frame> child;
                                 ComPtr<ICoreWebView2Frame2> frame;
                                 if(self && SUCCEEDED(event->get_Frame(&child)) && SUCCEEDED(child.As(&frame)))
-                                    self->d->testFrames.push_back(frame);
+                                    self->d->loginFrames.push_back(frame);
                                 return S_OK;
                             }).Get(),&token);
                     }
@@ -232,12 +233,27 @@ void QWebView::setMediaMuted(bool muted){
 }
 void QWebView::probeLoginControls(const QString &script){
     if(QCoreApplication::arguments().size()!=2 || QCoreApplication::arguments().value(1)!="--login-test")return;
-    QPointer<QWebView> self(this);
-    auto report=[self](QVariant v){
-        if(self && !v.toString().isEmpty())emit self->loginProbeResult(v.toString());
+    runLoginScript(script,[this](QString result){emit loginProbeResult(result);});
+}
+void QWebView::checkLoginQr(int revision){
+    if(d->loginHost.isEmpty())return;
+    runLoginScript(scriptText("loginQrState"),[this,revision](QString state){
+        if(state=="expired"||state=="scanned"||state=="ready"||state=="verifying"||state=="updated"||state=="renewing")
+            emit loginQrState(revision,state);
+    });
+}
+void QWebView::runLoginScript(const QString &script,std::function<void(QString)> callback){
+    auto report=[self=QPointer<QWebView>(this),callback](QVariant v){
+        if(self&&!v.toString().isEmpty())callback(v.toString());
     };
     if(d->loginHost!="www.douyu.com"){runJavaScript(script,report);return;}
-    for(const auto &frame:d->testFrames){
+    // Douyu hosts its login UI on passport.douyu.com in a separate frame.
+    auto &frames=d->loginFrames;
+    frames.erase(std::remove_if(frames.begin(),frames.end(),[](const auto &f){
+        BOOL destroyed=FALSE;
+        return FAILED(f->IsDestroyed(&destroyed))||destroyed;
+    }),frames.end());
+    for(const auto &frame:frames){
         frame->ExecuteScript(script.toStdWString().c_str(),Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
             [report](HRESULT hr,LPCWSTR json)->HRESULT{
                 if(SUCCEEDED(hr)&&json)

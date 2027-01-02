@@ -34,11 +34,13 @@ public:
     void checkSiteLogout();
     void restrictCheckout(QString,bool gift=false);
     void probeLoginControls(const QString &script);
+    void checkLoginQr(int revision);
 signals:
     void checkoutBlocked();
     void loginNavigating();
     void loginError(int status);
     void loginProbeResult(QString result);
+    void loginQrState(int revision,QString state);
     void loadingChanged(const QWebViewLoadingInfo &);
 private:
     struct State;
@@ -46,6 +48,7 @@ private:
     QUrl current;
     bool busy=false;
     void init();
+    void runLoginScript(const QString &script,std::function<void(QString)> report);
     void fail();
     void resizeEvent(QResizeEvent*)override;
 };
