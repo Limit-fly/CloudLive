@@ -14,7 +14,8 @@ final class Membership {
     final Room room;
     final String active;
     int ticks,review,previousDays=-1,generation;
-    boolean shown;
+    boolean shown,installed;
+    long started;
     final boolean club;
     Membership(Player p){this(p,false);}
     Membership(Player p,boolean club){
@@ -43,6 +44,8 @@ final class Membership {
         web.setBackgroundColor(WHITE);
         pane.addView(web);
         status=u.label(Ui.tr(club?"粉丝团":"正在读取平台套餐…"),15,MUTED);status.setGravity(Gravity.CENTER);status.setSingleLine(false);
+        if(!club&&room.site==Site.D&&"off".equals(p.relation.state))
+            status.setText(Ui.tr("请先关注主播，然后重新打开主播会员。关注后是否提供套餐由平台决定。"));
         status.setBackgroundColor(BG);status.setClickable(true);pane.addView(status);
         root.addView(pane,fill());d.setContentView(root);
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
@@ -55,9 +58,10 @@ final class Membership {
     }
     private void loadPanel(){
         final int current=++generation;
-        ticks=0;shown=false;
+        ticks=0;shown=false;installed=false;
+        started=android.os.SystemClock.elapsedRealtime();
         web.loadUrl(room.site.home()+(room.site==Site.B?"blanc/":"")+active);
-        web.postDelayed(this::probe,240);
+        later(current,120);
         web.postDelayed(()->{if(current==generation&&!shown&&!web.dead)error();},33000);
     }
     void error(){
@@ -127,29 +131,50 @@ final class Membership {
             web.postDelayed(this::feedback,550);
         });
     }
+    private void later(int token,long ms){
+        web.postDelayed(()->{if(token==generation&&dialog.isShowing())probe();},ms);
+    }
     void probe(){
         if(web.dead||shown)return;
-        if(++ticks>67){error();return;}
-        if(review!=0&&ticks<12&&web.getProgress()<100){web.postDelayed(this::probe,300);return;}
+        int token=generation;
+        long elapsed=android.os.SystemClock.elapsedRealtime()-started;
+        if(elapsed>33000){error();return;}
+        ticks++;
+        if(review!=0&&ticks<12&&web.getProgress()<100){later(token,300);return;}
         Site site=room.site;
+        if(installed){
+            // Use the adapter in this document until a navigation replaces it.
+            web.js("window.cloudMobileMembership?.()??null",raw->{
+                if(token!=generation||web.dead)return;
+                if(raw==null||raw.equals("null")){installed=false;later(token,50);return;}
+                handle(token,Web.decode(raw));
+            });
+            return;
+        }
         String module=club?"club":site==Site.B?"commerce":site==Site.Y?"douyu-diamonds":"douyin-anchor";
-        String setup=site==Site.D?"if(!window.cloudPlayer&&document.querySelector('video')){"+web.script("player")+";"+web.script("chat")+";"+web.script("controls")+";window.cloudPlayer.watch(true);window.cloudChat.show(true,false);window.cloudControls.configure(0,false);}if(!document.querySelector('#chatroom'))return '';":"";
+        String setup=site==Site.D?"if(!window.cloudPlayer&&document.querySelector('video')){"+web.script("player")+";"+web.script("chat")+";"+web.script("controls")+";window.cloudPlayer.watch(true);window.cloudChat.show(true,false);window.cloudControls.configure(0,false);}if(!document.querySelector('#chatroom,.__leftContainer'))return '';":"";
         JSONArray args=new JSONArray().put(club?"club":"member").put(active).put("").put(site.host).put("");
-        String code="(()=>{if(location.origin!=='https://"+site.host+"'||!['/"+active+"','/blanc/"+active+"'].includes(location.pathname.replace(/\\/$/,''))||!document.body)return '';"+
+        String code="(()=>{window.cloudMobileMembership=()=>{if(location.origin!=='https://"+site.host+"'||!['/"+active+"','/blanc/"+active+"'].includes(location.pathname.replace(/\\/$/,''))||!document.body)return null;"+
             "document.querySelectorAll('video,audio').forEach(v=>{v.muted=true;v.volume=0});"+setup+
-            web.script("webTheme")+";return ("+web.script(module)+"\n)("+args+");})()";
+            web.script("webTheme")+";return ("+web.script(module)+"\n)("+args+");};return window.cloudMobileMembership();})()";
         web.js(code,raw->{
-            String state=Web.decode(raw);
-            if("follow-required".equals(state)&&ticks>=25){
-                status.setText(Ui.tr(club?"请先关注主播，再查看粉丝团。":"请先关注主播，然后重新打开主播会员。关注后是否提供套餐由平台决定。"));
-                if(ticks>=35){shown=true;return;}
-            }
-            if("guard".equals(state)||"ready".equals(state)||"anchor".equals(state)||"diamonds".equals(state)){
-                shown=true;status.setVisibility(View.GONE);
-                if(club||site==Site.D)fitPanel();
-                if(site==Site.D&&!club)feedback();
-                android.util.Log.i("CloudLive",site.key+" membership="+state);
-            }else web.postDelayed(this::probe,ticks<20?200:450);
+            if(token!=generation||web.dead)return;
+            installed=raw!=null&&!raw.equals("null");
+            handle(token,Web.decode(raw));
         });
+    }
+    private void handle(int token,String state){
+        Site site=room.site;
+        long elapsed=android.os.SystemClock.elapsedRealtime()-started;
+        if("follow-required".equals(state)&&elapsed>=2200){
+            status.setText(Ui.tr(club?"请先关注主播，再查看粉丝团。":"请先关注主播，然后重新打开主播会员。关注后是否提供套餐由平台决定。"));
+            if(elapsed>=6500){shown=true;return;}
+        }
+        if("guard".equals(state)||"ready".equals(state)||"anchor".equals(state)||"diamonds".equals(state)){
+            shown=true;status.setVisibility(View.GONE);
+            if(club||site==Site.D)fitPanel();
+            if(site==Site.D&&!club)feedback();
+            android.util.Log.i("CloudLive",site.key+" membership="+state);
+        }else later(token,elapsed<8000?150:350);
     }
 }

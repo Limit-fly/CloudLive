@@ -29,7 +29,9 @@ foreach($site in 0..2){
 $states=@{16='0';18='0';28='';36='1';38='1';48='';56='2';58='2';62='2';71='02';76='012';82='012';87='012';91='12';94='2';98=''}
 foreach($t in ($states.Keys | Sort-Object)){
     if($hiddenAt -contains $t -and $rows -notcontains "restore $t visible=1"){$problems+="Restore control missing at $t"}
-    if($rows -notcontains "catalog $t [true,0]"){$problems+="Directory reader not unloaded at $t"}
+    # At 48s the Douyin feed is still in the foreground until the 49.5s room selection.
+    $visibleFeed=$t -eq 48 -and $rows -contains 'foreground-directory 48 [true,0]'
+    if(!$visibleFeed -and $rows -notcontains "catalog $t [true,0]"){$problems+="Directory reader not unloaded at $t"}
     foreach($site in 0..2){
         $line=$rows | Where-Object { $_ -match "^$t $site " }
         if(!$line){$problems+="Missing sample $t $site";continue}

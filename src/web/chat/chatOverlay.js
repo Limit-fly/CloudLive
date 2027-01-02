@@ -11,11 +11,15 @@
    counter.classList.toggle('over',over);
    counter.title=over?'已超出 '+(used-max)+' 个计数单位，草稿已保留':!max?'正在读取发言上限':
      location.hostname==='live.bilibili.com'?'英文计 1，汉字计 2，常见表情计 4':'汉字和英文计 1，常见表情计 2';
-   button.disabled=replaceButton.disabled=busy||over||!field.value.trim()||(!max&&!!window.cloudChatLimit);
+   field.disabled=!allowed;
+   field.placeholder=allowed?(english?'Say something…':'说点什么…'):(english?'Sign in to chat':'登录后发言');
+   panel.toggleAttribute('data-guest',!allowed);
+   field.getRootNode().querySelector('.emoji').disabled=!allowed;
+   button.disabled=replaceButton.disabled=!allowed||busy||over||!field.value.trim()||(!max&&!!window.cloudChatLimit);
    return !button.disabled;
  }
  function syncDraft(toPage){
-   if(!field||busy||draftPath&&draftPath!==location.pathname)return;
+   if(!allowed||!field||busy||draftPath&&draftPath!==location.pathname)return;
    const room=location.pathname.match(/^\/(?:blanc\/)?([\w-]+)\/?$/)?.[1];
    if(!room)return;
    if(toPage&&!dirty)return;
@@ -32,10 +36,16 @@
      loadDraft=false;
    }
  }
- let pick=false;
+ let pick=false,allowed=true,english=false;
+ window.cloudAllowChat=(on,en)=>{
+   allowed=on;english=en;
+   document.documentElement.toggleAttribute('data-cloud-guest',!on);
+   if(!on)pick=false;
+   if(field)count();
+ };
  window.cloudTakeEmojiRequest=()=>{const value=pick;pick=false;return value};
  window.cloudInsertEmoji=code=>{
-   if(!panel?.isConnected||!code)return;
+   if(!allowed||!panel?.isConnected||!code)return;
    field.setRangeText(code,field.selectionStart,field.selectionEnd,'end');
    field.dispatchEvent(new Event('input'));
    field.focus({preventScroll:true});
@@ -192,6 +202,8 @@
  output.over{color:#ff91a6;font-weight:bold}
  .emoji{font:22px/30px 'Segoe UI Symbol';padding:0;width:30px}
  footer{gap:5px}
+ :host([data-guest]) footer{opacity:.74;filter:grayscale(1)}
+ :host([data-guest]) footer :is(button,input){cursor:not-allowed}
  footer input{padding:0 5px 0 10px;flex:1;min-width:0;outline:none;background:transparent}
  .send{padding:0 10px;background:#eb3654}button:disabled{opacity:.6}
  footer label{display:flex;align-items:center;flex:1;min-width:0;border:1px solid #fff5;background:#19192575;border-radius:18px}

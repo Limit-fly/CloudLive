@@ -12,7 +12,6 @@
 #include <QDir>
 #include <QtConcurrent>
 
-QByteArray download(QUrl,QString);
 
 HistoryPage::HistoryPage(Catalog *owner):QWidget(owner),catalog(owner){
     setObjectName("historyPage");
@@ -163,8 +162,6 @@ void HistoryPage::checkNext(){
     while(pending<4&&next<entries.size()){
         const int index=next++;
         const auto id=entries[index].room.id;
-        const auto url=QStringList{"https://api.live.bilibili.com/room/v1/Room/room_init?id=",
-             "https://www.douyu.com/betard/","https://live.douyin.com/"}.at(site)+id;
         ++pending;
         auto w=new QFutureWatcher<int>(this);
         connect(w,&QFutureWatcher<int>::finished,this,[this,w,index,v=generation]{
@@ -173,8 +170,8 @@ void HistoryPage::checkNext(){
             if(!redraw.isActive())redraw.start(160);
             checkNext();
         });
-        w->setFuture(QtConcurrent::run(&pool,[s=site,id,url]{
-            return WatchHistory::status(s,download(QUrl(url),sites[s].resolve().toString()),id);
+        w->setFuture(QtConcurrent::run(&pool,[s=site,id]{
+            return WatchHistory::lookup(s,id);
         }));
     }
 }

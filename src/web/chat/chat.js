@@ -5,6 +5,12 @@
  const douyin=location.hostname==="live.douyin.com";
  const style=document.createElement("style");
  style.textContent=`
+ html[data-cloud-guest] :is(#chat-control-panel-vm,.ChatSpeak,#chatInput){
+   filter:grayscale(1)!important;opacity:.65!important;
+ }
+ html[data-cloud-guest] :is(#chat-control-panel-vm,.ChatSpeak,#chatInput) :is(textarea,[contenteditable=true],.ChatSend-button,.send-btn-wrapper,[data-e2e=chat-send]){
+   pointer-events:none!important;
+ }
  html.cloud-watch body *:not(#cloud-chat-fold):not(#cloud-chat-reopen):not(#cloud-chat-overlay):not(#cloud-comments):not(#cloud-comments *):not([data-cloud-video]):not([data-cloud-picture]):not([data-cloud-picture] *):not([data-cloud-chat]):not([data-cloud-chat] *){visibility:hidden!important}
  html.cloud-watch #cloud-chat-overlay[data-cloud-layer]{
    position:fixed!important;inset:0 0 auto auto!important;box-sizing:border-box!important;
@@ -175,6 +181,14 @@
  },true);
  function tick(){
    if(!enabled)return;
+   const locked=document.documentElement.hasAttribute('data-cloud-guest');
+   for(const el of document.querySelectorAll('#chat-control-panel-vm textarea.chat-input,.ChatSpeak .ChatSend-txt,#chatInput [contenteditable=true],[data-cloud-locked]')){
+     if(locked&&!el.hasAttribute('inert')){
+       el.setAttribute('data-cloud-locked','');el.setAttribute('inert','');
+     }else if(!locked&&el.hasAttribute('data-cloud-locked')){
+       el.removeAttribute('data-cloud-locked');el.removeAttribute('inert');
+     }
+   }
    if(panel&&!panel.isConnected){
      close();
      if(!below&&!document.querySelector("#aside-area-vm,#js-player-asideMain,#chatroom")){collapse();return}

@@ -45,6 +45,7 @@ final class Web extends WebView {
                 // In multiview Douyin can load its gift list after the default 250 entries.
                 if(!dead&&site==Site.D&&ready!=null&&site.host.equals(Uri.parse(url).getHost()))
                     js("performance.setResourceTimingBufferSize(1500)",null);
+                if(!dead&&ready!=null&&site.host.equals(Uri.parse(url).getHost()))ready.run();
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(!dead&&site.allows(Uri.parse(url))&&ready!=null)ready.run();

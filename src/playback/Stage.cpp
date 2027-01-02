@@ -1,5 +1,6 @@
 #include "ui/Language.h"
 #include "Stage.h"
+#include "catalog/SearchScope.h"
 #include "ui/Theme.h"
 #include "ui/VolumeSlider.h"
 #include <QApplication>
@@ -188,7 +189,8 @@ Channel Stage::chooseRoom(int site){
     search->setClearButtonEnabled(true);
     search->setMinimumWidth(230);
     search->setMaxLength(80);
-    row->addWidget(search);
+    auto scope=searchScope(search);
+    row->addWidget(scope);row->addWidget(search);
     auto submit=new QPushButton(uiText("搜索"));
     auto cancel=new QPushButton(uiText("取消"));
     row->addWidget(submit);row->addWidget(cancel);
@@ -198,7 +200,11 @@ Channel Stage::chooseRoom(int site){
     Channel result;
     list->resetSearch=[search]{search->clear();};
     list->picked=[&](Channel c){if(c.live&&!c.id.isEmpty()){result=c;dialog.accept();}};
-    connect(submit,&QPushButton::clicked,&dialog,[=]{list->search(search->text());});
+    connect(submit,&QPushButton::clicked,&dialog,[=]{list->search(search->text(),scope->currentIndex());});
+    connect(scope,qOverload<int>(&QComboBox::activated),&dialog,[=](int){
+        if(!search->text().trimmed().isEmpty())submit->click();
+        else search->setFocus();
+    });
     connect(search,&QLineEdit::returnPressed,submit,&QPushButton::click);
     connect(search,&QLineEdit::textEdited,list,[list](QString s){if(s.isEmpty()&&!list->query().isEmpty())list->search({});});
     connect(cancel,&QPushButton::clicked,&dialog,&QDialog::reject);

@@ -36,7 +36,8 @@ public:
     }
     bool prepared()const{return ready;}
     int revision()const{return generation;}
-    bool playing=false,active=false;
+    bool playing=false,active=false,chatAllowed=false;
+    void allowChat(bool allowed);
     bool audioWarning=false,pictureWarning=false;
     std::function<void()> playbackStatusChanged;
     QWebView *web;

@@ -8,6 +8,7 @@ bool record(int site,const Channel &room);
 QList<Channel> recent(int site);
 bool clear(int site);
 int status(int site,const QByteArray &bytes,const QString &id);
+int lookup(int site,const QString &id);
 }
 
 class HistoryPage final:public QWidget {

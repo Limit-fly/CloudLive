@@ -22,14 +22,17 @@ final class Player {
     boolean mute,danmaku,seen,showChat;
     int volume,ticks;
     long opening;
-    boolean fallback;
+    int hiddenSamples;
+    boolean fallback,injecting,attached;
     String last="";
     String boundPath;
     JSONArray quality;
     Gifts gifts;
     Membership membership;
     final FollowControls relation;
+    boolean sending;
     Web identity;
+    java.util.concurrent.Future<?> statusCheck;
 
     Player(MainActivity a,Room r){
         app=a;u=a.u;room=r;
@@ -42,6 +45,9 @@ final class Player {
         picture=new FrameLayout(a);picture.setBackgroundColor(0xff15161c);
         web=new Web(a,r.site,false);web.getSettings().setUseWideViewPort(false);
         web.getSettings().setLoadWithOverviewMode(false);
+        // These are the hidden room page's decorative images. Gift icons and
+        // membership/verification panels have their own, independent loaders.
+        if(r.site==Site.D)web.getSettings().setBlockNetworkImage(true);
         picture.addView(web);
         if(a.multi&&!a.players.isEmpty())mute=true;
         status=u.label(Ui.tr("正在进入")+r.site.label()+Ui.tr("直播间…"),14,WHITE);status.setGravity(Gravity.CENTER);
@@ -67,21 +73,31 @@ final class Player {
             return true;
         });
         web.failed=()->fail();
+        web.cover=()->{attached=false;injecting=false;};
         web.ready=()->{
-            if(!r.site.host.equals(android.net.Uri.parse(web.getUrl()).getHost())){fail();return;}
-            StringBuilder js=new StringBuilder();
+            String url=web.getUrl();
+            if(url==null||!r.site.host.equals(android.net.Uri.parse(url).getHost()))return;
+            if(attached||injecting)return;
+            injecting=true;
+            StringBuilder js=new StringBuilder("(()=>{if(!document.body||!document.head||location.origin!=='https://"+r.site.host+"')return false;");
             for(String f:new String[]{"player","controls","chatFeed","chatLimit"})js.append(web.script(f)).append(";\n");
             js.append("window.cloudPlayer.watch(true);");
             js.append("if(!document.getElementById('cloud-mobile-fit')){const style=document.createElement('style');"+
                 "style.id='cloud-mobile-fit';style.textContent='html.cloud-watch body video[data-cloud-layer][data-cloud-video]"+
                 "{min-width:0!important;min-height:0!important;inset:0!important;max-width:100vw!important;"+
                 "max-height:100vh!important;object-position:center!important;}';document.head.append(style);}");
-            web.js(js.toString(),null);audio();relation.onNavigation();
+            js.append("return !!window.cloudPlayer;})()");
+            web.js(js.toString(),ok->{
+                injecting=false;
+                if(!"true".equals(ok)||attached)return;
+                attached=true;audio();relation.onNavigation();
+            });
         };
         view.postDelayed(()->{
             opening=android.os.SystemClock.elapsedRealtime();
             if(!web.dead)web.loadUrl(r.site==Site.B?r.site.home()+"blanc/"+r.id:r.url());
-        },a.multi?a.players.size()*550:0);view.postDelayed(this::poll,240);
+        },a.multi&&a.included.contains(Site.D)&&r.site!=Site.D?(r.site==Site.B?180:360):0);
+        view.postDelayed(this::poll,150);
     }
     void immersive(boolean full){
         toolbar.setVisibility(full?View.GONE:View.VISIBLE);
@@ -104,13 +120,25 @@ final class Player {
     }
     void fail(){status.setVisibility(View.VISIBLE);status.setText(Ui.tr("暂未出画 · 轻触重试或登录"));}
     void close(){
+        if(statusCheck!=null)statusCheck.cancel(true);
         relation.close();
         if(identity!=null)identity.dispose();
         if(gifts!=null)gifts.dialog.dismiss();
         if(membership!=null)membership.dialog.dismiss();
         web.dispose();
     }
+    void chatAccess(){
+        boolean allowed=app.names.containsKey(room.site);
+        editor.setEnabled(allowed);editor.setAlpha(allowed?1f:.6f);
+        editor.setHint(Ui.tr(allowed?"说点什么…":"登录后发言"));
+        send.setEnabled(allowed&&!sending);
+        send.setTextColor(allowed?RED:MUTED);
+        send.setBackground(u.bg(allowed?PINK:BG,20));
+        if(!allowed&&showChat&&identity==null)
+            identity=Directory.identify(app,room.site,picture,this::tools);
+    }
     void tools(){
+        chatAccess();
         toolbar.removeAllViews();
         toolbar.addView(u.pill(room.site.label()+Ui.tr(" · 换房"),false,()->app.select(room.site)));
         toolbar.addView(u.pill(mute?Ui.tr("取消静音"):Ui.tr("静音"),mute,()->{mute=!mute;save();tools();}));
@@ -167,11 +195,17 @@ final class Player {
         long elapsed=android.os.SystemClock.elapsedRealtime()-opening;
         if(seen&&ticks%5==1)relation.read();
         if(!seen&&!fallback&&elapsed>=17000&&room.site==Site.B){fallback=true;web.loadUrl(room.url());}
-        web.js("[window.cloudPlayer?.stat()?.slice(0,7),window.cloudControls?.state(),"+(showChat?"window.cloudReadChat?.()?.slice(-35)":"null")+"]",raw->{
+        boolean controls=seen||ticks%4==0;
+        web.js("[window.cloudPlayer?.stat()?.slice(0,7),"+(controls?"window.cloudControls?.state()":"null")+","+(seen&&showChat?"window.cloudReadChat?.()?.slice(-35)":"null")+",!!document.body,!!window.cloudPlayer]",raw->{
             try{
                 JSONArray data=new JSONArray(raw),state=data.optJSONArray(0);
-                quality=data.optJSONArray(1);
+                if(controls)quality=data.optJSONArray(1);
+                if(!data.optBoolean(4)&&data.optBoolean(3)&&!injecting&&web.ready!=null){
+                    attached=false;
+                    web.ready.run();
+                }
                 if(state!=null&&state.optBoolean(4)&&state.optInt(1)>0){
+                    hiddenSamples=0;
                     status.setVisibility(View.GONE);
                     if(!seen){
                         seen=true;
@@ -179,21 +213,14 @@ final class Player {
                         room.remember(app.prefs);
                     }
                 }else if(!seen&&elapsed>=17000)fail();
-                if(ticks%5==0)web.js("(()=>{let v=document.querySelector('[data-cloud-video]');if(!v)return null;let r=v.getBoundingClientRect();return [innerWidth,innerHeight,r.x,r.y,r.width,r.height,visualViewport.width,visualViewport.height,getComputedStyle(v).objectFit]})()",s->android.util.Log.i("CloudLive",room.site.key+" bounds "+s));
+                else if(seen&&room.site==Site.Y&&++hiddenSamples==6){
+                    web.js("if(!window.cloudPlayer?.pausedByUser())window.cloudPlayer?.repair()",null);
+                }else if(hiddenSamples>=10&&room.site==Site.Y)fail();
                 if(ticks%5==0)android.util.Log.i("CloudLive","site="+room.site.key+" width="+(state==null?0:state.optInt(1))+" frames="+(state==null?0:state.optInt(3))+" visible="+(state!=null&&state.optBoolean(4)));
                 if(showChat&&data.optJSONArray(2)!=null)feed(data.optJSONArray(2));
             }catch(Exception ignored){if(!seen&&elapsed>=17000)fail();}
         });
-        if(!seen&&ticks%3==0){
-            web.js("[location.hostname,!!document.body,!!window.cloudPlayer,Array.from(document.querySelectorAll('video'),v=>[v.readyState,v.videoWidth,v.paused,v.error?.code])]",raw->{
-                // Retry early injection when a site delays its final page load event.
-                try{
-                    JSONArray state=new JSONArray(raw);
-                    if(room.site.host.equals(state.optString(0))&&state.optBoolean(1)&&!state.optBoolean(2)&&web.ready!=null)web.ready.run();
-                }catch(JSONException ignored){}
-            });
-        }
-        ticks++;view.postDelayed(this::poll,!seen&&elapsed<6500?220:1100);
+        ticks++;view.postDelayed(this::poll,seen?1100:elapsed<6500?160:elapsed<17000?380:1100);
     }
     void feed(JSONArray rows)throws JSONException{
         if(rows.length()==0||rows.toString().equals(last))return;
@@ -214,17 +241,17 @@ final class Player {
     }
     void toast(String msg){Toast.makeText(app,msg,Toast.LENGTH_SHORT).show();}
     void submit(){
-        String text=editor.getText().toString().trim();if(text.isEmpty()||web.dead)return;
+        String text=editor.getText().toString().trim();if(text.isEmpty()||web.dead||sending||!app.names.containsKey(room.site))return;
         JSONArray args=new JSONArray().put(room.site.host).put(activePath().replaceAll("[^0-9]","")).put(text);
-        send.setEnabled(false);
+        sending=true;send.setEnabled(false);
         web.js(web.script("chatSend")+"("+args+")",raw->{
             String result=Web.decode(raw);
             if(!"submitted".equals(result)){
                 toast(result.equals("draft-conflict")?Ui.tr("网页有其他草稿，请先核对"):result.isEmpty()||result.equals("null")?Ui.tr("请先登录并确认发言权限"):result);
-                send.setEnabled(true);return;
+                sending=false;chatAccess();return;
             }
             view.postDelayed(()->web.js("window.cloudChatSubmitted?.()",ack->{
-                send.setEnabled(true);
+                sending=false;chatAccess();
                 if("true".equals(ack)){if(editor.getText().toString().trim().equals(text))editor.setText("");}
                 else toast(Ui.tr("未确认发送，请核对聊天记录"));
             }),1300);

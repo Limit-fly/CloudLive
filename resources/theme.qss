@@ -113,7 +113,8 @@ QToolTip {background:white;color:#454858;border:1px solid #e9eaf0;border-radius:
 #roomDraft:focus {background:white;border-color:#fa6776}
 #roomSend {background:#ed3649;color:white;border:none;border-radius:14px;padding:0;font-size:13px}
 #roomSend:hover {background:#d62641}
-#roomSend:disabled {background:#ffe9ec;color:#c95566}
+#roomSend:disabled {background:#edeef3;color:#979ba8}
+#roomDraft:disabled, #emojiChoose:disabled {background:#edeef3;color:#979ba8;border-color:#e5e6ed}
 
 #emojiChoose {font:20px "Segoe UI Symbol";padding:0;border:0;background:#f5f6fa;color:#60657a;border-radius:14px}
 #emojiChoose:hover {background:#ffe9ec;color:#e42d48}

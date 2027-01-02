@@ -55,11 +55,17 @@ void Room::prepare(){
     const int index=platformIndex(site.host);
     web->runJavaScript(EmojiCache::chatScript(EmojiCache::read(index)));
     web->runJavaScript(scriptText("controls"));
+    allowChat(chatAllowed);
     configure(volume,comments);
     present(sound,chat,fill,bottom,overlay);
     if(!received)QTimer::singleShot(0,this,[this,v=generation]{
         if(active&&generation==v&&ready&&!received)poll();
     });
+}
+void Room::allowChat(bool allowed){
+    chatAllowed=allowed;
+    if(ready)web->runJavaScript(QString("window.cloudAllowChat?.(%1,%2)").arg(
+        allowed?"true":"false",Language::english()?"true":"false"));
 }
 void Room::configure(int level,bool enabled){
     volume=level;

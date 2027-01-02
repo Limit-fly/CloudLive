@@ -4,6 +4,7 @@
 #include <QMenu>
 #include <QLabel>
 #include <QLineEdit>
+#include <QComboBox>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -45,6 +46,8 @@ void Language::setEnglish(bool enabled){
             const auto shortcut=b->shortcut();
             b->setText(change(b,"originalLabel",b->text()));
             if(!shortcut.isEmpty())b->setShortcut(shortcut);
+        }else if(auto combo=qobject_cast<QComboBox*>(w);combo&&combo->objectName()=="searchScope"){
+            for(int i=0;i<combo->count();++i)combo->setItemText(i,translated(combo->itemText(i),enabled));
         }else if(auto field=qobject_cast<QLineEdit*>(w)){
             field->setPlaceholderText(change(field,"originalHint",field->placeholderText()));
         }else if(auto menu=qobject_cast<QMenu*>(w)){

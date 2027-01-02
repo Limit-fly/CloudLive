@@ -13,6 +13,36 @@
 #include <QWheelEvent>
 #include <QStandardItemModel>
 
+// Supply three currently offline numeric room IDs and one live Bilibili room.
+void runResumeCheck(Catalog *cat,Room **rooms,std::function<void(int)> select,std::function<void(int,QString)> seed){
+    const auto ids=qEnvironmentVariable("CLOUDLIVE_CHECK_ROOMS").split(',');
+    auto timer=new QTimer(qApp);
+    QObject::connect(timer,&QTimer::timeout,cat,[=,step=0,elapsed=QElapsedTimer()]() mutable {
+        if(ids.size()!=4||ids.filter(QRegularExpression("^[0-9]{1,20}$")).size()!=4){qApp->exit(2);return;}
+        if(step==0){
+            QFile log("build/resume-check.log");log.open(QFile::WriteOnly);
+            seed(0,ids[0]);select(0);seed(1,ids[1]);select(1);select(3);
+            elapsed.start();++step;return;
+        }
+        if(elapsed.elapsed()>15000){qApp->exit(20+step);return;}
+        if(step==1){
+            if(elapsed.elapsed()<1700)return;
+            if(!rooms[0]->active||!rooms[1]->active||cat->isVisible()){qApp->exit(3);return;}
+        }else if(step<=4){
+            int i=step-2;
+            if(!cat->isVisible()||!cat->viewingFollows()||rooms[i]->active)return;
+            select((i+1)%3);select(i);
+            if(!cat->isVisible()||!cat->viewingFollows()||rooms[i]->active){qApp->exit(4);return;}
+        }else if(!rooms[0]->playing||cat->isVisible()||elapsed.elapsed()<2500)return;
+        QFile log("build/resume-check.log");log.open(QFile::Append);
+        log.write(QByteArray::number(step)+" ok ms="+QByteArray::number(elapsed.elapsed())+"\n");
+        if(step==5){qApp->quit();return;}
+        int next=step==4?0:step-1;
+        seed(next,ids[step-1]);elapsed.restart();select(next);++step;
+    });
+    timer->start(80);
+}
+
 static void mark(QString phase, Room **rooms){
     QFile f("build/phases.txt");
     if(!f.open(QFile::Append))return;
@@ -336,6 +366,9 @@ void runSmoke(Catalog *cat,Room **rooms,std::function<void(int)> select,std::fun
             }
             if(t==16||t==36||t==56||t==76)
                 logResult(QString("restore %1 visible=%2").arg(t).arg(chat->isVisible()&&chat->isEnabled()&&chat->text()=="显示聊天"));
+            if(t==48&&cat->isVisible())cat->reader->runJavaScript(
+                "JSON.stringify([location.origin==='https://live.douyin.com',Array.from(document.querySelectorAll('video,audio')).filter(e=>!e.paused).length])",
+                [](QVariant v){logResult("foreground-directory 48 "+v.toString());});
             cat->reader->runJavaScript("JSON.stringify([location.href==='about:blank',performance.getEntriesByType('resource').length])",[t](QVariant v){
                 logResult(QString("catalog %1 ").arg(t)+v.toString());
             });
@@ -433,4 +466,41 @@ void checkPlayerLayout(Catalog *cat,std::function<void(int)> select){
     QTimer::singleShot(9700,window,[=]{sample("single");});
     QTimer::singleShot(32000,window,[=]{select(3);});
     QTimer::singleShot(37000,window,[=]{sample("multi");qApp->quit();});
+}
+
+void runCatalogCheck(Catalog *cat){
+    auto timer=new QTimer(cat);
+    QObject::connect(timer,&QTimer::timeout,cat,[=,step=0,clock=QElapsedTimer()]() mutable{
+        if(!clock.isValid()){
+            QFile out("build/catalog-check.log");out.open(QFile::WriteOnly);
+            clock.start();
+        }
+        if(clock.elapsed()>22000){qApp->exit(100+step);return;}
+        if(cat->channelCount()<46){
+            if(cat->next->isEnabled()&&cat->channelCount())cat->next->click();
+            return;
+        }
+        if(cat->imageCount()<10&&clock.elapsed()<18000)return;
+        QFile out("build/catalog-check.log");out.open(QFile::Append);
+        out.write(QByteArray::number(step)+" rooms="+QByteArray::number(cat->channelCount())+
+                  " ms="+QByteArray::number(clock.elapsed())+"\n");
+        if(step<2){
+            cat->window()->grab().scaledToWidth(1150,Qt::SmoothTransformation).save("build/directory-"+QString::number(step)+".png");
+            cat->category(++step);clock.restart();return;
+        }
+        const auto sample=cat->tiles[0]->item;
+        for(int mode:{1,2}){
+            auto word=mode==1?sample.title:sample.author;
+            clock.restart();
+            cat->search(word,mode);
+            if(word.isEmpty()||!cat->channelCount()){qApp->exit(105+mode);return;}
+            for(auto tile:cat->tiles)
+                if(!tile->item.id.isEmpty()&&!(mode==1?tile->item.title:tile->item.author).contains(word,Qt::CaseInsensitive)){
+                    qApp->exit(110+mode);return;
+                }
+            out.write("scope="+QByteArray::number(mode)+" ms="+QByteArray::number(clock.elapsed())+"\n");
+        }
+        qApp->quit();
+    });
+    timer->start(400);
 }

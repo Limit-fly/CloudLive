@@ -29,9 +29,10 @@ public:
     void browse(int platform);
     void invalidateFollows(int index){if(index>=0&&index<3)recent[index]={};}
     void startWithFollowing(){for(int &index:selected)index=-1;}
+    void preferFollowing(int index){selected[index]=-1;invalidateFollows(index);}
     void cancel();
     void category(int index);
-    void search(QString keyword);
+    void search(QString keyword,int scope=0);
     QString query() const{return term;}
     std::function<void()> resetSearch;
     void allCategories();
@@ -57,6 +58,11 @@ private:
     QPushButton *more=nullptr;
     QList<Channel> localResults;
     void finishSearch();
+    int scope=0,goal=0;
+    bool feed=false,waitingPage=false;
+    QElapsedTimer lastAddition;
+    bool matches(const Channel &c)const;
+    void extend();
     int site=0, selected[3]={},page=0,epoch=0,ticks=0;
     void wheelEvent(QWheelEvent *event) override;
     bool eventFilter(QObject *object,QEvent *event)override;

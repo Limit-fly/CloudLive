@@ -25,8 +25,11 @@ async function check(site, host, search, follow, data) {
         querySelectorAll: () => [{style:{backgroundImage:'url("'+cover+'")'}}]
     };
     const context = {
+        getComputedStyle:()=>({overflowY:'visible'}),
+        HTMLMediaElement:class {pause(){this.paused=true;}},
         location:{hostname:search}, URL, window:{}, fetch:async()=>({json:async()=>data}),
         document:{body:{innerText:JSON.stringify(data)},links:[link,link],
+                  addEventListener(type,listener){this[type]=listener;},
                   querySelector:()=>null,querySelectorAll:()=>[]},
         performance:{setResourceTimingBufferSize(){},getEntriesByType:()=>[
             {name:'https://www.douyin.com/aweme/v1/web/user/following/list/'}
@@ -37,6 +40,18 @@ async function check(site, host, search, follow, data) {
     assert.deepEqual(JSON.parse(run('search')), expected);
     context.location.hostname = host;
     if(site!=='douyu') assert.deepEqual(JSON.parse(run('catalog')), expected);
+    if(site==='douyin'){
+        const preview=new context.HTMLMediaElement();
+        context.document.play({target:preview});
+        assert.ok(preview.paused&&preview.muted);
+        const original=link.querySelector;
+        link.querySelector=s=>s==='img'?null:original(s);
+        assert.deepEqual(JSON.parse(run('catalog')),expected);
+        link.querySelectorAll=()=>[];
+        assert.deepEqual(JSON.parse(run('catalog')),[{id:'123',title:'Title',author:'Name'}]);
+        link.querySelector=s=>s==='img'?{dataset:{src:cover}}:original(s);
+        assert.deepEqual(JSON.parse(run('catalog')),expected);
+    }
     context.location.hostname = follow;
     run('following');
     await new Promise(resolve=>setImmediate(resolve));

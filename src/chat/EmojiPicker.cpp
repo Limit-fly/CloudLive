@@ -222,13 +222,13 @@ public:
 }
 
 void RoomChat::pickEmoji(bool overlay){
-    if(!room->active||!room->prepared()||(!overlay&&sending))return;
+    if(!room->chatAllowed||!room->active||!room->prepared()||(!overlay&&sending))return;
     auto popup=new EmojiPicker(room,site,[this,guard=QPointer<RoomChat>(this),overlay](QString value){
         if(!guard)return;
         if(overlay){
             auto arg=QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact);
             room->web->runJavaScript("window.cloudInsertEmoji?.("+QString::fromUtf8(arg)+"[0])");
-        }else if(isVisible()&&!sending){
+        }else if(room->chatAllowed&&isVisible()&&!sending){
             draft->insert(value);compose();
         }
     });

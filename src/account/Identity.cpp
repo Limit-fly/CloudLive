@@ -3,6 +3,7 @@
 #include "browser/Browser.h"
 #include "browser/Scripts.h"
 #include "Identity.h"
+#include "core/OperationLog.h"
 
 #include <QPushButton>
 #include <QPointer>
@@ -22,7 +23,10 @@ Identity::Identity(QWidget *parent,QPushButton *btn):QObject(parent),button(btn)
         const auto host=sites[site].identityUrl.host();
         if(web->url().host()!=host)return;
         QPointer<Identity> guard(this);
-        auto js=QString("location.origin==='https://%1' ? (").arg(host)+sites[site].script("identity")+") : ''";
+        // The previous document may still be visible while a fresh check navigates.
+        auto js=QString("location.origin==='https://%1' && new URLSearchParams(location.search).get('_')==='%2' ? (")
+            .arg(host).arg(requestId)+sites[site].script("identity")+") : ''";
+        if(site!=2)js=QString("location.origin==='https://%1' ? (").arg(host)+sites[site].script("identity")+") : ''";
         web->runJavaScript(js,[this,guard,id=epoch](QVariant v){
             if(guard&&pending&&id==epoch&&!v.toString().isEmpty())finish(v.toString());
         });
@@ -34,6 +38,7 @@ bool Identity::matches(int i)const{
     return button->text()==button->fontMetrics().elidedText(expected,Qt::ElideRight,172).replace("&","&&");
 }
 void Identity::paint(){
+    if(!button)return;
     auto label=names[site];
     if(label.isEmpty())label=pending?uiText("核对中…"):confirmed[site]?uiText("登录"):uiText("账号状态未知");
     else if(pending)label=uiText("刷新中 · ")+label;
@@ -62,9 +67,12 @@ void Identity::finish(QString value){
     }
     confirmed[site]=!value.isEmpty();
     if(confirmed[site])names[site]=value=="-"?QString():value.left(64);
+    OperationLog::write(!confirmed[site]?"account.unknown":hasName(site)?"account.signed_in":"account.guest",site);
     paint();
     web->stop();
     web->setUrl(QUrl("about:blank"));
+    if(changed&&confirmed[site])changed(site,hasName(site));
+    if(signedIn(site))emit loginConfirmed(site);
 }
 void Identity::select(int index,bool force){
     if(site==index&&!force)return;
@@ -81,7 +89,8 @@ void Identity::request(){
     QTimer::singleShot(2900,this,[this,id=epoch]{if(pending&&id==epoch)poll.setInterval(500);});
     web->stop();
     QUrl url=sites[site].identityUrl;
-    url.setQuery("_="+QString::number(QDateTime::currentMSecsSinceEpoch()));
+    requestId=QString::number(QDateTime::currentMSecsSinceEpoch());
+    url.setQuery("_="+requestId);
     web->setUrl(url);
     if(site==1)QTimer::singleShot(7800,this,[this,id=epoch]{
         if(pending&&epoch==id)web->setUrl(QUrl("https://www.douyu.com/directory/myFollow"));
@@ -100,6 +109,7 @@ void Identity::logout(int index,std::function<void(bool)> done){
         if(ok){
             names[index].clear();
             confirmed[index]=true;
+            if(changed)changed(index,false);
         }
         if(site==index){
             paint();

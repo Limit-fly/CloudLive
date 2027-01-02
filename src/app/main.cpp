@@ -15,6 +15,7 @@
 #include "ui/PopupShape.h"
 #include <QToolTip>
 #include "ui/Header.h"
+#include "catalog/SearchScope.h"
 #include "Smoke.h"
 #include "account/Account.h"
 #include "account/Identity.h"
@@ -22,6 +23,7 @@
 #include "playback/PlaybackBar.h"
 #include "gifts/Gifts.h"
 #include <QPointer>
+#include <QtConcurrent>
 #include "ui/PlayerCombo.h"
 #include "browser/SessionStore.h"
 #include <QMessageBox>
@@ -73,6 +75,8 @@ int main(int argc,char **argv){
         return checkWindowScreen();
     }
     const bool layoutCheck=option=="--layout-check";
+    const bool catalogCheck=option=="--catalog-check";
+    const bool resumeCheck=option=="--resume-check";
     const bool webChatCheck=option=="--webchat-check";
     const bool playbackCheck=option=="--playback-check";
     const bool accountCheck=playbackCheck||option=="--account-check"||option=="--identity-check";
@@ -83,7 +87,7 @@ int main(int argc,char **argv){
     if(option=="--auth-ui-test")path+="/LoginLayoutCheck";
     if(option=="--logout-check")path+="/LogoutCheck-"+QUuid::createUuid().toString(QUuid::Id128);
     if(sessionCheck)path+="/SessionCheck";
-    if(layoutCheck||option=="--exercise"||option=="--soak"||option=="--test"||option=="--login-test")path+="/TestProfile";
+    if(catalogCheck||resumeCheck||layoutCheck||option=="--exercise"||option=="--soak"||option=="--test"||option=="--login-test")path+="/TestProfile";
     if(networkTest){
         path=QDir::current().absoluteFilePath("build/guest-"+QUuid::createUuid().toString(QUuid::Id128));
         auto log=QDir::toNativeSeparators(QDir::current().absoluteFilePath("build/traffic.json"));
@@ -146,7 +150,7 @@ int main(int argc,char **argv){
     }
     const bool loginTest=option=="--login-test";
     const bool audit=app.arguments().contains("--audit")||app.arguments().contains("--audit-switch");
-    const bool test=layoutCheck||webChatCheck||option=="--exercise"||option=="--soak"||accountCheck||loginTest||app.arguments().contains("--test")||audit;
+    const bool test=catalogCheck||resumeCheck||layoutCheck||webChatCheck||option=="--exercise"||option=="--soak"||accountCheck||loginTest||app.arguments().contains("--test")||audit;
 
     QSettings config;
     if(!test){
@@ -214,11 +218,13 @@ int main(int argc,char **argv){
     searchBox->setObjectName("roomSearch");
     searchBox->setClearButtonEnabled(true);
     searchBox->setMaxLength(80);
-    searchBox->setMinimumWidth(165);
-    searchBox->setMaximumWidth(330);
+    searchBox->setMinimumWidth(118);
+    searchBox->setMaximumWidth(245);
     searchBox->setFixedHeight(36);
     auto submit=searchBox->addAction(headerIcon(Symbol::Search),QLineEdit::LeadingPosition);
     submit->setToolTip(uiText("搜索当前平台"));
+    auto scope=searchScope(searchBox);
+    top->addWidget(scope);
     top->addWidget(searchBox,3);
     QCheckBox *checks[3];
     for(int i=0;i<3;i++){
@@ -263,6 +269,16 @@ int main(int argc,char **argv){
     auto retry=button(bar,uiText("重试"));
     auto login=button(top,uiText("账号登录"));
     auto identity=test&&!accountCheck&&option!="--test"?nullptr:new Identity(&window,login);
+    Identity *secondary[3]={};
+    bool checked[3]={};
+    auto access=[&](int i,bool allowed){
+        checked[i]=true;
+        stage->rooms[i]->allowChat(allowed);
+        stage->chats[i]->allowChat(allowed);
+        stage->bars[i]->compose->setEnabled(allowed);
+    };
+    for(auto strip:stage->bars)strip->compose->setEnabled(false);
+    if(identity)identity->changed=access;
     login->setMaximumWidth(252);
     login->setEnabled(!audit);
     login->setToolTip(efs?uiText("登录会话由当前 Windows 用户的 EFS 保护"):uiText("当前系统不支持 EFS，仅使用 WebView2 默认保护"));
@@ -293,6 +309,7 @@ int main(int argc,char **argv){
     QList<int> enabled;
     Channel last[3];
     bool resume[3]={};
+    bool ended[3]={};
     if(!test){
         for(auto id:config.value("layout").toStringList()){
             int i=id.toInt();
@@ -344,6 +361,7 @@ int main(int argc,char **argv){
         fullscreen.setPlaying(picker<0);
         stage->multi=multi;
         chat->setChecked(multi?stage->bars[lead]->chat->isChecked():singleChat);
+        scope->setVisible(!multi||picker>=0);
         searchBox->setVisible(!multi||picker>=0);
         if(picker<0)searchBox->clear();
         auto &order=stage->order;
@@ -368,7 +386,7 @@ int main(int argc,char **argv){
         member->setText(QStringList{uiText("开通舰长"),uiText("开通钻粉"),uiText("主播会员")}.at(lead));
         giftToggle->setShortcut(QKeySequence("Ctrl+G"));
         if(!giftToggle->isChecked())gifts->bind(nullptr,-1);
-        cancel->setVisible(picker>=0&&((multi&&!enabled.isEmpty())||(!multi&&!last[tab].id.isEmpty())));
+        cancel->setVisible(picker>=0&&((multi&&!enabled.isEmpty())||(!multi&&!ended[tab]&&!last[tab].id.isEmpty())));
         pick->setText(multi?uiText("主画面换房"):uiText("选直播间"));
         primary->clear();
         for(int i:order)primary->addItem(uiText("主画面 · ")+uiText(i==0&&Language::english()?QString("B站"):sites[i].name),i);
@@ -396,6 +414,15 @@ int main(int argc,char **argv){
         label->setToolTip(label->text().toHtmlEscaped());
         for(int i:order){
             auto r=stage->rooms[i];
+            if(identity&&multi&&i!=lead&&!checked[i]){
+                if(!secondary[i]){
+                    secondary[i]=new Identity(&window,nullptr);
+                    secondary[i]->changed=[&](int j,bool ok){
+                        if(!checked[j]&&tab==3&&lead!=j)access(j,ok);
+                    };
+                }
+                if(!secondary[i]->checking())secondary[i]->select(i,true);
+            }
             if(!r->active||r->current.id!=last[i].id)r->start(last[i]);
             if(multi&&!stage->immersive)stage->chats[i]->display(stage->bars[i]->chat->isChecked());
             auto strip=stage->bars[i];
@@ -413,6 +440,28 @@ int main(int argc,char **argv){
         if(giftToggle->isChecked()&&!stage->immersive)gifts->bind(stage->rooms[lead],lead);
     };
     fullscreen.restore=render;
+    // Check only restored single rooms. A slow status request never gates playback.
+    int restoreToken=0;
+    auto checkRestored=[&]{
+        const int token=++restoreToken;
+        if(tab==3||picker>=0)return;
+        const int i=tab;
+        auto room=stage->rooms[i];
+        const QString id=last[i].id;
+        auto w=new QFutureWatcher<int>(&window);
+        QElapsedTimer clock;clock.start();
+        QObject::connect(w,&QFutureWatcher<int>::finished,&window,[&,token,i,room,id,w,clock,revision=room->revision()]{
+            w->deleteLater();
+            if(token!=restoreToken||tab!=i||picker>=0||!room->active||
+               room->revision()!=revision||room->current.id!=id||w->result()!=0)return;
+            OperationLog::write("room.offline",i,clock.elapsed());
+            resume[i]=false;ended[i]=true;picker=i;
+            cat->preferFollowing(i);
+            render();
+        });
+        static QThreadPool probes;
+        w->setFuture(QtConcurrent::run(&probes,[i,id]{return WatchHistory::lookup(i,id);}));
+    };
     auto select=[&](int index){
         OperationLog::write(index==3?"view.multi":"view.platform",index);
         tab=index;
@@ -425,6 +474,7 @@ int main(int argc,char **argv){
             save();
         }
         render();
+        checkRestored();
     };
     auto include=[&](int i){
         if(enabled.contains(i)){
@@ -434,7 +484,7 @@ int main(int argc,char **argv){
         }else if(last[i].id.isEmpty()&&picker<0&&!enabled.isEmpty()){
             auto choice=stage->chooseRoom(i);
             if(!choice.id.isEmpty()){
-                last[i]=choice;resume[i]=true;enabled.append(i);
+                last[i]=choice;ended[i]=false;resume[i]=true;enabled.append(i);
             }
         }else if(last[i].id.isEmpty())picker=i;
         else enabled.append(i);
@@ -445,6 +495,7 @@ int main(int argc,char **argv){
     cat->picked=[&](Channel c){
         if(picker<0||!c.live)return;
         last[picker]=c;
+        ended[picker]=false;
         resume[picker]=true;
         lead=picker;
         if(tab==3&&!enabled.contains(lead))enabled.append(lead);
@@ -469,7 +520,7 @@ int main(int argc,char **argv){
         if(tab==3){stage->bars[lead]->change->click();return;}
         resume[lead]=false;picker=lead;render();
     });
-    QObject::connect(cancel,&QPushButton::clicked,[&]{if(tab<3)resume[lead]=true;picker=-1;render();});
+    QObject::connect(cancel,&QPushButton::clicked,[&]{if(tab<3)resume[lead]=true;picker=-1;render();checkRestored();});
     QObject::connect(mute,&QPushButton::clicked,render);
     QObject::connect(member,&QPushButton::clicked,[&]{
         if(picker<0)gifts->openPanel(true,stage->rooms[lead],lead);
@@ -503,7 +554,7 @@ int main(int argc,char **argv){
                 gifts->bind(nullptr,-1);
                 playback->bind(nullptr,-1);
             }
-            last[i]=choice;resume[i]=true;
+            last[i]=choice;ended[i]=false;resume[i]=true;
             save();render();
         });
         playback->linkLevel(i,stage->rooms[i],strip->level);
@@ -530,7 +581,8 @@ int main(int argc,char **argv){
             window.setWindowTitle(uiText("云上直播  ·  CloudLive  v")+QCoreApplication::applicationVersion()+(efs?QString():uiText("  ·  系统未启用 EFS")));
             for(int i=0;i<3;++i){
                 stage->bars[i]->grip->setText("⠿  "+uiText(i==0?QString("B站"):sites[i].name));
-                if(auto field=stage->chats[i]->findChild<QLineEdit*>())field->setPlaceholderText(uiText("发给")+uiText(sites[i].name)+(Language::english()?"…":"直播间…"));
+                stage->chats[i]->allowChat(stage->rooms[i]->chatAllowed);
+                stage->rooms[i]->allowChat(stage->rooms[i]->chatAllowed);
             }
             if(picker<0||cat->query().isEmpty())render();
         });
@@ -547,8 +599,12 @@ int main(int argc,char **argv){
         auto query=searchBox->text().trimmed();
         if(query.isEmpty()){searchBox->setFocus();return;}
         if(picker<0){picker=lead;render();searchBox->setText(query);}
-        cat->search(query);
+        cat->search(query,scope->currentIndex());
     };
+    QObject::connect(scope,qOverload<int>(&QComboBox::activated),[&](int){
+        if(!searchBox->text().trimmed().isEmpty())doSearch();
+        else searchBox->setFocus();
+    });
     QObject::connect(searchBox,&QLineEdit::returnPressed,doSearch);
     QObject::connect(submit,&QAction::triggered,doSearch);
     QObject::connect(searchBox,&QLineEdit::textEdited,[&](QString text){
@@ -567,7 +623,7 @@ int main(int argc,char **argv){
         OperationLog::write("login.open",site);
         cat->invalidateFollows(site);
         bool opened=showAccount(&window,site,loginTest,identity);
-        if(identity)identity->select(site,true);
+        if(identity&&!identity->signedIn(site))identity->select(site,true);
         if(picker>=0&&cat->viewingFollows())cat->category(-1);
         if(picker>=0&&cat->viewingHistory())cat->category(-2);
         if(loginTest){
@@ -623,6 +679,19 @@ int main(int argc,char **argv){
     }else if(test)window.showMaximized();
     else WindowScreen::show(window,config);
     instance.attach(&window);
+    if(catalogCheck){
+        select(2);
+        runCatalogCheck(cat);
+        return app.exec();
+    }
+    if(resumeCheck){
+        mute->setChecked(true);
+        runResumeCheck(cat,stage->rooms,[&](int i){tabs.button(i)->click();},[&](int i,QString id){
+            last[i]=Channel{id,id};resume[i]=true;ended[i]=false;
+            if(!enabled.contains(i))enabled.append(i);
+        });
+        return app.exec();
+    }
     if(playbackCheck){
         extern void runPlaybackCheck(Catalog*,Room**,QComboBox*,std::function<void(int)>);
         mute->setChecked(false);

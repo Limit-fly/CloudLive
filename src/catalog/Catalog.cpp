@@ -18,6 +18,7 @@
 #include <QThreadPool>
 #include <QRegularExpression>
 #include <QPointer>
+#include <QSet>
 #include <QGridLayout>
 #include <QWheelEvent>
 
@@ -82,9 +83,29 @@ Catalog::Catalog(QWidget *parent):QWidget(parent){
 }
 void Catalog::turnPage(int direction){
     const int target=page+direction;
-    if(target<0||target*PageSize>=list.size())return;
+    if(target<0)return;
+    if(target*PageSize>=list.size()){
+        if(feed&&!list.isEmpty()){
+            waitingPage=true;
+            extend();
+        }
+        return;
+    }
+    waitingPage=false;
     page=target;
     showPage();
+    if(feed&&(page+2)*PageSize>=list.size())extend();
+}
+void Catalog::extend(){
+    if(!timer.isActive()){
+        loading.restart();ticks=0;lastAddition.invalidate();
+        goal=list.size()+2*PageSize;
+        timer.start(160);
+    }
+    if(waitingPage){
+        next->setEnabled(false);
+        state->setText(uiText("正在加载更多直播间…"));
+    }
 }
 bool Catalog::eventFilter(QObject *object,QEvent *event){
     if(event->type()!=QEvent::Wheel)return QWidget::eventFilter(object,event);
@@ -113,6 +134,7 @@ void Catalog::cancelRequests(){
     cancelled=std::make_shared<std::atomic_bool>(false);
 }
 void Catalog::cancel(){
+    feed=waitingPage=false;
     history->stop();
     cancelRequests();
     timer.stop();
@@ -160,25 +182,37 @@ void Catalog::category(int index){
     fetch();
 }
 
-void Catalog::search(QString keyword){
+bool Catalog::matches(const Channel &c)const{
+    if(!c.live)return false;
+    if(scope==1)return c.title.contains(term,Qt::CaseInsensitive);
+    if(scope==2)return c.author.contains(term,Qt::CaseInsensitive);
+    return c.id==term||c.title.contains(term,Qt::CaseInsensitive)||c.author.contains(term,Qt::CaseInsensitive);
+}
+void Catalog::search(QString keyword,int mode){
+    scope=mode;
     keyword=keyword.trimmed();
     if(keyword.isEmpty()){category(selected[site]);return;}
     term=keyword;
     localResults.clear();
-    auto consider=[this](const Channel &c){
-        if(c.live&&(c.title.contains(term,Qt::CaseInsensitive)||c.author.contains(term,Qt::CaseInsensitive)))localResults.append(c);
+    QSet<QString> seen;
+    auto consider=[this,&seen](const Channel &c){
+        if(matches(c)&&!seen.contains(c.id)){seen.insert(c.id);localResults.append(c);}
     };
-    for(auto c:list)consider(c);
+    for(const auto &c:qAsConst(list))consider(c);
+    for(const auto &c:qAsConst(online))consider(c);
+    for(const auto &c:qAsConst(recent[site].live))consider(c);
     for(auto it=cache.constBegin();it!=cache.constEnd();++it)
         if(it.key().startsWith(QString::number(site)+"/"))for(auto c:it.value())consider(c);
     for(int i=0;i<filters->count()-1;i++)static_cast<QPushButton*>(filters->itemAt(i)->widget())->setChecked(false);
     fetch();
 }
 void Catalog::finishSearch(){
-    bool remote=!list.isEmpty();
+    const bool remote=!incoming.isEmpty();
+    list=incoming;
     for(auto c:localResults)
         if(std::none_of(list.begin(),list.end(),[&](const Channel &x){return x.id==c.id;}))list.append(c);
     auto rank=[this](const Channel &c){
+        if(scope==1)return c.title.compare(term,Qt::CaseInsensitive)==0?0:1;
         if(c.author.compare(term,Qt::CaseInsensitive)==0)return 0;
         if(c.author.contains(term,Qt::CaseInsensitive))return 1;
         if(c.title.contains(term,Qt::CaseInsensitive))return 2;
@@ -193,7 +227,7 @@ void Catalog::fetch(){
     wheelUnits=ticks=page=0;
     loading.start();
     painted=false;
-    incoming.clear();
+    incoming.clear();lastAddition.invalidate();
     list.clear();
     online.clear();offline.clear();loadedFollows=partial=false;
     groups->hide();
@@ -201,18 +235,21 @@ void Catalog::fetch(){
     history->setVisible(viewingHistory());
     if(viewingHistory()){history->open(site);return;}
     if(!term.isEmpty()){
+        list=localResults;
         showPage();
         state->setText(uiText("正在搜索")+uiText(sites[site].name)+uiText("直播间和主播…"));
         auto q=QString::fromLatin1(QUrl::toPercentEncoding(term));
-        reader->setUrl(QUrl(sites[site].searchUrl.arg(q)));timer.start(180);return;
+        reader->setUrl(QUrl(sites[site].searchUrl.arg(q)));timer.start(105);return;
     }
     if(selected[site]<0){following();return;}
     // A room can be opened before the directory finishes scrolling. Reuse its
     // visible page immediately, but still complete partial or aged snapshots.
+    feed=site==2;
+    goal=2*PageSize;
     list=cache.value(key);
     showPage();
     if(!list.isEmpty()){
-        if(refreshed.contains(key)&&refreshed.value(key).elapsed()<60000)return;
+        if(!feed&&refreshed.contains(key)&&refreshed.value(key).elapsed()<60000)return;
         state->setText(state->text()+uiText("  ·  正在刷新"));
     }else{
         for(auto tile:tiles)tile->setProperty("loading",true);
@@ -231,44 +268,68 @@ void Catalog::fetch(){
             complete(request.parse(bytes));
         });
     }else{
-        QTimer::singleShot(0,this,[this,request,version=epoch]{
-            if(version!=epoch)return;
-            reader->setUrl(request.url);
-            timer.start(125);
-        });
+        reader->setUrl(request.url);
+        timer.start(125);
     }
 }
 void Catalog::inspect(){
     bool searching=!term.isEmpty();
-    if(searching&&loading.elapsed()>=12600){finishSearch();return;}
+    if(searching&&(loading.elapsed()>=9000||(lastAddition.isValid()&&lastAddition.elapsed()>=650))){finishSearch();return;}
     if(!searching&&selected[site]<0){inspectFollowing();return;}
     ++ticks;
     if(!searching){
-        if(loading.elapsed()>15600){complete(incoming);return;}
+        if(feed&&(loading.elapsed()>12000||(lastAddition.isValid()&&lastAddition.elapsed()>4800))){
+            timer.stop();
+            if(list.isEmpty()){complete(incoming);return;}
+            if(waitingPage)state->setText(uiText("暂无更多结果，可点击重试"));
+            waitingPage=false;next->setEnabled(true);return;
+        }
+        if(!feed&&loading.elapsed()>15600){complete(incoming);return;}
         if(ticks==16)timer.setInterval(300);
     }
     const auto searchHost=QUrl(sites[site].searchUrl.arg("")).host();
     if(reader->url().host()!=(searching?searchHost:sites[site].host))return;
-    const auto script=searching?sites[site].script("search"):
+    const auto script=searching?"location.origin==='https://"+searchHost+"' ? ("+sites[site].script("search").trimmed()+") : null":
         "location.origin==='https://"+sites[site].host+"' ? ("+sites[site].script("catalog").trimmed()+") : null";
     reader->runJavaScript(script,[guard=QPointer<Catalog>(this),this,version=epoch](QVariant result){
         if(!guard||version!=epoch||!timer.isActive())return;
-        auto &target=term.isEmpty()?incoming:list;
+        auto &target=incoming;
+        const auto before=target.size();
+        bool changed=false;
         auto rows=QJsonDocument::fromJson(result.toString().toUtf8()).array();
         for(auto row:rows){
             auto obj=row.toObject();
             QString id=obj["id"].toString();
-            if(!QRegularExpression("^[0-9]{2,20}$").match(id).hasMatch())continue;
+            if(!QRegularExpression("^[0-9]{1,20}$").match(id).hasMatch())continue;
             auto existing=std::find_if(target.begin(),target.end(),[&](const Channel &c){return c.id==id;});
             if(existing!=target.end()){
-                if(!obj["cover"].toString().isEmpty())existing->cover=obj["cover"].toString();
+                if(existing->cover.isEmpty()&&!obj["cover"].toString().isEmpty()){
+                    existing->cover=obj["cover"].toString();changed=true;
+                }
                 continue;
             }
-            target.append(Channel{id,obj["title"].toString(),obj["author"].toString(),obj["cover"].toString()});
+            Channel c{id,obj["title"].toString(),obj["author"].toString(),obj["cover"].toString()};
+            if(term.isEmpty()||scope==0||matches(c))target.append(c);
         }
+        if(before!=target.size()||(!term.isEmpty()&&!rows.isEmpty()&&!lastAddition.isValid()))lastAddition.start();
         if(!term.isEmpty()){
-            if(!list.isEmpty()&&loading.elapsed()>=3800)finishSearch();
-            else if(!list.isEmpty()&&!painted)showPage();
+            if(before!=target.size()&&page==0){
+                list=incoming;
+                for(const auto &c:qAsConst(localResults))
+                    if(std::none_of(incoming.begin(),incoming.end(),[&](const Channel &x){return x.id==c.id;}))list.append(c);
+                showPage();
+            }
+            return;
+        }
+        if(feed){
+            if(before!=target.size()||changed){
+                if(page>0&&incoming.size()<=page*PageSize)return;
+                list=incoming;
+                cache.insert(key,list.mid(0,2*PageSize));
+                if(waitingPage&&list.size()>(page+1)*PageSize){++page;waitingPage=false;}
+                showPage();
+            }
+            if(!waitingPage&&list.size()>=goal&&lastAddition.isValid()&&lastAddition.elapsed()>500)timer.stop();
             return;
         }
         // Paint the first page immediately while the directory reader scrolls for more.
@@ -304,17 +365,26 @@ int Catalog::imageCount() const{
     return n;
 }
 void Catalog::showPage(){
-    cancelRequests();
+    bool repaint=!feed||!painted;
+    for(int i=0;!repaint&&i<PageSize;++i){
+        auto c=list.value(page*PageSize+i);
+        const auto &old=tiles[i]->item;
+        repaint=old.id!=c.id||old.cover!=c.cover||old.title!=c.title||old.author!=c.author;
+    }
+    if(repaint)cancelRequests();
     if(!painted&&!list.isEmpty()&&loading.isValid()){
         painted=true;
         OperationLog::write("catalog.visible",site,loading.elapsed(),list.size());
     }
     int count=(list.size()+PageSize-1)/PageSize;
     prev->setEnabled(page>0);
-    next->setEnabled(page+1<count);
+    const bool more=feed&&count&&page+1>=count;
+    next->setText(more?uiText("加载更多"):uiText("下一页"));
+    next->setEnabled(page+1<count||(more&&!waitingPage));
     state->setText(count?QString(uiText("共 %1 个直播间    ·    第 %2 / %3 页")).arg(list.size()).arg(page+1).arg(count):uiText("暂无可用直播间，请刷新或更换分类"));
     if(loadedFollows)state->setText((partial?QString(uiText("部分关注  ·  ")):QString())+
         (count?QString(uiText("已关注 %1 人    ·    第 %2 / %3 页")).arg(online.size()+offline.size()).arg(page+1).arg(count):uiText("该分组暂无主播")));
+    if(!repaint)return;
     for(int i=0;i<PageSize;i++){
         auto t=tiles[i];
         t->setProperty("loading",false);

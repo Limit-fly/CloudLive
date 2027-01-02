@@ -1,6 +1,7 @@
 (([host,room,text,replace=false,mode="send"])=>{
  if(location.protocol!=='https:'||location.hostname!==host||!['/'+room,'/blanc/'+room].includes(location.pathname.replace(/\/$/,'')))
    return '直播间地址已变化，请重新选房';
+ if(mode!=='read'&&document.documentElement.hasAttribute('data-cloud-guest'))return '登录后发言';
  const bili=host==='live.bilibili.com',fish=host==='www.douyu.com';
  const p=document.querySelector(bili?'#chat-control-panel-vm':fish?'.ChatSpeak':'#chatInput');
  const input=p?.querySelector(bili?'textarea.chat-input':fish?'.ChatSend-txt[contenteditable=true]':'[contenteditable=true]');

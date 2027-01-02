@@ -9,7 +9,7 @@ enum Site {
     Y("斗鱼","douyu","www.douyu.com",R.drawable.douyu,
       "推荐:0_0 英雄联盟:2_1 王者荣耀:2_181 CS2:2_6 三角洲行动:2_4133 DOTA2:2_3 和平精英:2_350 星秀:2_1008 户外:2_124 颜值:2_201"),
     D("抖音","douyin","live.douyin.com",R.drawable.douyin,
-      "游戏:103 聊天:101 音乐:102 二次元:104 舞蹈:105 文化:106 生活:107 运动:108 三角洲行动:103_1_1011032 王者荣耀:103_1_1010045 和平精英:103_1_1010032 无畏契约:103_1_1010017 英雄联盟:103_1_1010014 火影忍者手游:103_1_1010042 QQ飞车端游:103_1_1010146 金铲铲之战:103_1_1010055 CSGO:103_1_1010003 穿越火线:103_1_1010037");
+      "推荐:feed 游戏:103 聊天:101 音乐:102 二次元:104 舞蹈:105 文化:106 生活:107 运动:108 三角洲行动:103_1_1011032 王者荣耀:103_1_1010045 和平精英:103_1_1010032 无畏契约:103_1_1010017 英雄联盟:103_1_1010014 火影忍者手游:103_1_1010042 QQ飞车端游:103_1_1010146 金铲铲之战:103_1_1010055 CSGO:103_1_1010003 穿越火线:103_1_1010037");
 
     final String name,key,host;
     final String[] groups;
@@ -43,7 +43,7 @@ enum Site {
         String id=category(tab).id;
         if(this==B)return tab==0?"https://api.live.bilibili.com/room/v1/room/get_user_recommend?page="+page+"&page_size=36":home()+"p/eden/area-tags?parentAreaId="+id;
         if(this==Y)return home()+"gapi/rkc/directory/mixList/"+id+"/"+page;
-        return home()+"categorynew/4_"+id;
+        return id.equals("feed")?home():home()+"categorynew/4_"+id;
     }
     JSONArray parse(String data)throws JSONException{
         JSONArray results=new JSONArray();

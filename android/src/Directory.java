@@ -105,6 +105,7 @@ final class Directory {
                     r.offline=!on;(on?live:offline).add(r);
                 }
                 android.util.Log.i("CloudLive",site.key+" follows loaded, live="+!live.isEmpty()+" offline="+!offline.isEmpty()+" partial="+res.optBoolean("partial"));
+                app.search.remember(site,live);
                 if(live.isEmpty()&&offline.isEmpty())status.setText(Ui.tr("暂无关注，点此刷新"));
                 else followSections(live,offline);
                 if(res.optBoolean("partial"))Toast.makeText(app,Ui.tr("平台仅返回部分关注"),Toast.LENGTH_SHORT).show();

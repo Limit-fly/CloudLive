@@ -5,14 +5,14 @@
  if(host==='live.douyin.com'&&location.pathname.startsWith('/categorynew/')){
    if(window.cloudSelfLabel)return window.cloudSelfLabel;
    if(!window.cloudChecking){
-     const url=performance.getEntriesByType('resource').map(e=>new URL(e.name))
+     const url=performance.getEntriesByType('resource').slice().reverse().map(e=>new URL(e.name))
        .find(u=>u.origin===location.origin&&u.pathname==='/webcast/user/me/');
-     if(url){
+     if(url||performance.now()>1800){
        window.cloudChecking=true;
-       fetch(url,{credentials:'same-origin',cache:'no-store'}).then(r=>r.json()).then(d=>{
+       fetch(url||'/webcast/user/me/?aid=6383&app_name=douyin_web&device_platform=web&live_id=1',{redirect:'error',credentials:'same-origin',cache:'no-store'}).then(r=>r.json()).then(d=>{
          const u=d.data?.user||d.data;
          if(d.status_code===0&&u)window.cloudSelfLabel=name(u.nickname,u.display_id||u.id_str);
-         if(d.status_code===20003)window.cloudSelfLabel='-';
+         if(d.status_code===20003&&url)window.cloudSelfLabel='-';
        }).catch(()=>{}).finally(()=>setTimeout(()=>window.cloudChecking=false,2000));
      }
    }

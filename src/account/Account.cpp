@@ -4,6 +4,7 @@
 #include "browser/Scripts.h"
 #include "Account.h"
 #include "Identity.h"
+#include "core/OperationLog.h"
 
 #include "LoginQr.h"
 #include <QDialog>
@@ -41,7 +42,7 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     auto buttons=new QHBoxLayout;
     layout->addLayout(buttons);
     auto retry=new QPushButton(uiText("重新加载"));
-    auto done=new QPushButton(uiText("完成登录"));
+    auto done=new QPushButton(uiText("刷新登录状态"));
     done->setObjectName("accent");
     buttons->addWidget(retry);
     buttons->addWidget(done);
@@ -82,7 +83,7 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
         dialog.move(screen.center()-dialog.rect().center());
         if(all&&ready){
             surface->setGeometry(area->rect());
-            hint->setText(uiText("请在上方完成平台验证，登录成功后点击「完成登录」"));
+            hint->setText(uiText("请完成平台验证，登录成功后窗口会自动关闭"));
         }else park();
     };
     auto reset=[&]{
@@ -102,7 +103,15 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
         if(!reuse)reset();
         else done->setEnabled(true);
     });
-    QObject::connect(done,&QPushButton::clicked,&dialog,&QDialog::accept);
+    auto verify=[&]{
+        if(test||!identity)return;
+        if(identity->signedIn(platform)){dialog.accept();return;}
+        done->setEnabled(false);
+        hint->setText(uiText("正在更新登录状态…"));
+        identity->select(platform,true);
+        OperationLog::write("login.verify",platform);
+    };
+    QObject::connect(done,&QPushButton::clicked,&dialog,verify);
     QObject::connect(retry,&QPushButton::clicked,&dialog,reset);
     QObject::connect(web,&QWebView::loginError,&dialog,[&](int status){
         ++epoch;
@@ -140,7 +149,7 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
                     if(shown&&++missing>=3){
                         poll.stop();park();ready=false;
                         code->setText(uiText("登录面板已关闭"));
-                        hint->setText(uiText("若已登录，请点击完成登录。否则请重新加载"));
+                        verify();
                     }
                     return;
                 }
@@ -178,7 +187,7 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
                     }
                     shown=true;
                     code->setPixmap(QPixmap::fromImage(qr.scaled(208,208,Qt::KeepAspectRatio,Qt::FastTransformation)));
-                    hint->setText(uiText("用")+uiText(site.name)+uiText("手机应用扫码，确认后自动核对登录状态"));
+                    hint->setText(uiText("用")+uiText(site.name)+uiText("扫码，登录成功后窗口自动关闭"));
                     done->setEnabled(true);
                     if(test){qrSeen=true;record("qr-ready");mode->click();}
                 });
@@ -189,11 +198,25 @@ bool showAccount(QWidget *parent,int platform,bool test,Identity *identity){
     QTimer::singleShot(100,&dialog,reset);
     QTimer detect;
     if(identity&&!test){
-        QObject::connect(&detect,&QTimer::timeout,&dialog,[&]{
-            if(identity->signedIn(platform)){dialog.accept();return;}
-            if(!identity->checking())identity->select(platform,true);
+        // The active dialog consumes the fresh result without waiting for another poll.
+        QObject::connect(identity,&Identity::loginConfirmed,&dialog,[&](int siteIndex){
+            if(siteIndex!=platform||!identity->signedIn(platform))return;
+            detect.stop();
+            poll.stop();
+            ++epoch;
+            OperationLog::write("login.auto_close",platform);
+            dialog.accept();
         });
-        detect.start(3500);
+        QObject::connect(&detect,&QTimer::timeout,&dialog,[&]{
+            if(!identity->checking()){
+                if(shown)done->setEnabled(true);
+                if(shown&&!poll.isActive()){
+                    hint->setText(uiText("仍未确认登录，请稍候或重新加载"));
+                }
+                identity->select(platform,true);
+            }
+        });
+        detect.start(platform==2?900:1800);
     }
     bool ok=dialog.exec()==QDialog::Accepted;
     poll.stop();

@@ -18,9 +18,12 @@ final class Gifts {
     final TextView balance,note;
     final LinearLayout tabs;
     final GridView grid;
+    private static final android.util.LruCache<String,Bitmap> icons=new android.util.LruCache<String,Bitmap>(6*1024*1024){
+        @Override protected int sizeOf(String url,Bitmap image){return image.getAllocationByteCount();}
+    };
     final ExecutorService images=Executors.newFixedThreadPool(3);
-    int generation;
-    boolean bag;
+    volatile int generation;
+    boolean bag,preview;
     GiftOrder order;
     Dialog quantity;
     String path;
@@ -50,40 +53,49 @@ final class Gifts {
     }
     void load(boolean inventory){
         if(order!=null||!dialog.isShowing())return;
-        bag=inventory;int token=++generation;
+        bag=inventory;preview=false;int token=++generation;
         tabs.removeAllViews();
         tabs.addView(u.pill(Ui.tr("直播间礼物"),!bag,()->load(false)),u.tabWidth(2,64));
         tabs.addView(u.pill(Ui.tr("我的背包"),bag,()->load(true)),u.tabWidth(2,64));
         balance.setText(Ui.tr("余额读取中…"));note.setText(Ui.tr("正在读取")+p.room.site.label()+Ui.tr("礼物…"));
-        grid.setAdapter(null);grid.setTag(null);
-        p.web.js("window.cloudReadBag="+bag+";"+p.web.script("douyu-douyuBag")+";"+p.web.script("gifts"),null);
+        grid.setAdapter(null);
+        p.web.js("window.cloudReadBag="+bag+";"+(bag&&p.room.site==Site.Y?p.web.script("douyu-douyuBag"):"")+";"+p.web.script(p.room.site==Site.D?"douyinGifts":"gifts"),null);
         poll(token,0);
     }
     void poll(int token,int count){
         if(token!=generation||p.web.dead)return;
-        p.web.js("window.cloudGifts?.read()",raw->{
+        // Only transfer the requested list, and only once if just the balance changes.
+        String key=bag?"bag":"store";
+        String read="(()=>{let g=window.cloudGifts,r=g?.read();if(!r||r==='same')return null;"+
+            "let data=JSON.parse(r);delete data."+(bag?"store":"bag")+";"+
+            "let list=data."+key+";if(list){let json=(data.preview?1:0)+JSON.stringify(list);if(g.lastRows===json)delete data."+key+";else g.lastRows=json;}return data;})()";
+        p.web.js(read,raw->{
             if(token!=generation)return;
             try{
-                JSONObject r=new JSONObject(Web.decode(raw));
+                JSONObject r=new JSONObject(raw);
                 path=r.optString("path");
                 String b=r.optString("balance");
-                balance.setText(p.room.site.label()+"  ·  "+(b.isEmpty()?Ui.tr("暂无可核实余额"):b));
+                if(!b.isEmpty()||r.optBoolean("done"))
+                    balance.setText(p.room.site.label()+"  ·  "+(b.isEmpty()?Ui.tr("暂无可核实余额"):b));
                 JSONArray rows=r.optJSONArray(bag?"bag":"store");
-                if(rows!=null&&rows.length()>0&&!rows.toString().equals(grid.getTag())){grid.setTag(rows.toString());display(rows);}
+                if(rows!=null&&rows.length()>0){
+                    preview=r.optBoolean("preview");
+                    display(rows);
+                }
                 if(rows!=null&&rows.length()==0)note.setText(bag?Ui.tr("背包暂无礼物"):Ui.tr("本房间暂无礼物"));
                 if(rows!=null||r.optBoolean("done"))
                     android.util.Log.i("CloudLive",p.room.site.key+" "+(bag?"bag":"store")+" loaded="+(rows!=null)+" available="+(rows!=null&&rows.length()>0)+" balance="+!b.isEmpty());
                 if(r.optBoolean("done")||r.optBoolean("bagError")){
-                    if(rows==null)note.setText(Ui.tr("未获取到数据，请检查登录或刷新"));
+                    if(preview||(rows==null&&grid.getCount()==0))note.setText(Ui.tr("未获取到数据，请检查登录或刷新"));
                     return;
                 }
             }catch(JSONException ignored){}
-            if(count<70)grid.postDelayed(()->poll(token,count+1),400);
-            else if(grid.getCount()==0)note.setText(Ui.tr("读取超时，请刷新或核对登录"));
+            if(count<78)grid.postDelayed(()->poll(token,count+1),count<10?100:400);
+            else if(preview||grid.getCount()==0)note.setText(Ui.tr("读取超时，请刷新或核对登录"));
         });
     }
     void display(JSONArray rows){
-        note.setText(Ui.tr("点选礼物设置数量。如需充值请前往平台官网。"));
+        note.setText(Ui.tr(preview?"正在核对本房间礼物与价格，核对后可赠送。":"点选礼物设置数量。如需充值请前往平台官网。"));
         grid.setOnItemClickListener((parent,v,i,id)->select(rows.optJSONArray(i)));
         grid.setAdapter(new BaseAdapter(){
             public int getCount(){return rows.length();}
@@ -107,7 +119,13 @@ final class Gifts {
         });
     }
     void image(ImageView pic,String url){
+        Bitmap cached=icons.get(url);
+        if(cached!=null){pic.setImageBitmap(cached);return;}
+        int token=generation;
         images.execute(()->{
+            if(token!=generation)return;
+            Bitmap loaded=icons.get(url);
+            if(loaded!=null){pic.post(()->pic.setImageBitmap(loaded));return;}
             HttpURLConnection c=null;
             try{
                 c=(HttpURLConnection)new URL(url).openConnection();
@@ -115,13 +133,13 @@ final class Gifts {
                 c.setRequestProperty("Referer",p.room.site.home());
                 try(InputStream in=c.getInputStream()){
                     Bitmap b=BitmapFactory.decodeStream(in);
-                    if(b!=null)pic.post(()->pic.setImageBitmap(b));
+                    if(b!=null){icons.put(url,b);pic.post(()->pic.setImageBitmap(b));}
                 }
             }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
         });
     }
     void select(JSONArray item){
-        if(order!=null||item==null||path==null)return;
+        if(preview||order!=null||item==null||path==null)return;
         String name=item.optString(0),price=item.optString(1).trim()
             .replaceAll("(?<=\\d)\\s*(鱼翅|鱼丸|抖币|电池|银瓜子)$"," $1");
         if(!price.matches(bag?"× [0-9]+":"[0-9]+(?:\\.[0-9]+)? (鱼翅|鱼丸|抖币|电池|银瓜子)")){

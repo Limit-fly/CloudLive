@@ -41,7 +41,7 @@ RoomChat::RoomChat(Room *source,int platform,QWidget *parent):QWidget(parent),ro
     draft->setAccessibleName(uiText(sites[site].name)+uiText("弹幕输入"));
     draft->setPlaceholderText(uiText("发给")+uiText(sites[site].name)+(Language::english()?"…":"直播间…"));
     draft->setFixedHeight(28);
-    auto emoji=new QPushButton("☺");
+    emoji=new QPushButton("☺");
     emoji->setObjectName("emojiChoose");
     emoji->setAccessibleName(uiText("免费表情"));
     emoji->setToolTip(uiText("免费表情"));
@@ -73,7 +73,13 @@ RoomChat::RoomChat(Room *source,int platform,QWidget *parent):QWidget(parent),ro
     connect(draft,&QLineEdit::returnPressed,this,&RoomChat::submit);
     connect(send,&QPushButton::clicked,this,&RoomChat::submit);
     connect(&refresh,&QTimer::timeout,this,&RoomChat::read);
+    allowChat(false);
     hide();
+}
+void RoomChat::allowChat(bool allowed){
+    draft->setEnabled(allowed);emoji->setEnabled(allowed);
+    draft->setPlaceholderText(allowed?uiText("发给")+uiText(sites[site].name)+(Language::english()?"…":"直播间…"):uiText("登录后发言"));
+    updateCount();
 }
 bool RoomChat::updateCount(){
     const auto text=draft->text();
@@ -88,7 +94,7 @@ bool RoomChat::updateCount(){
         counter->setToolTip(over?QString(uiText("超出 %1 个计数单位，草稿已保留")).arg(used-limit):
             !limit?uiText("正在读取平台发言上限"):site==0?uiText("英文计 1，汉字计 2，常见表情计 4"):uiText("汉字和英文计 1，常见表情计 2"));
     }
-    send->setEnabled(!sending&&limit>0&&!over&&!text.trimmed().isEmpty());
+    send->setEnabled(draft->isEnabled()&&room->chatAllowed&&!sending&&limit>0&&!over&&!text.trimmed().isEmpty());
     return send->isEnabled();
 }
 void RoomChat::display(bool visible){

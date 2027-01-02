@@ -70,6 +70,12 @@ bool WatchHistory::record(int site,const Channel &room){
 bool WatchHistory::clear(int site){
     return !QFile::exists(path(site))||QFile::remove(path(site));
 }
+int WatchHistory::lookup(int site,const QString &id){
+    if(!valid(id)||site<0||site>2)return -1;
+    const auto url=QStringList{"https://api.live.bilibili.com/room/v1/Room/room_init?id=",
+        "https://www.douyu.com/betard/","https://live.douyin.com/"}.at(site)+id;
+    return status(site,download(QUrl(url),sites[site].resolve().toString()),id);
+}
 int WatchHistory::status(int site,const QByteArray &bytes,const QString &id){
     if(site==2){
         // Match only this room's server-rendered metadata, never recommendations.
@@ -86,10 +92,12 @@ int WatchHistory::status(int site,const QByteArray &bytes,const QString &id){
     }
     const auto root=QJsonDocument::fromJson(bytes).object();
     const auto row=root[site==0?"data":"room"].toObject();
-    if(site==0&&root["code"].toInt(-1)!=0)return -1;
-    bool ok=false;
-    int code=row[site==0?"live_status":"show_status"].toVariant().toInt(&ok);
-    if(!ok)return -1;
-    if(site==1&&row["videoLoop"].toVariant().toInt())return 0;
-    return code==1?1:(code==0||code==2)?0:-1;
+    if(site==0){
+        if(root["code"].toInt(-1)!=0)return -1;
+        if(row["room_id"].toVariant().toString()!=id&&row["short_id"].toVariant().toString()!=id)return -1;
+    }else if(row["room_id"].toVariant().toString()!=id)return -1;
+    const auto code=row[site==0?"live_status":"show_status"].toVariant().toString();
+    if(code=="0"||code=="2")return 0;
+    if(code!="1")return -1;
+    return site==1&&row["videoLoop"].toVariant().toInt()==1?0:1;
 }

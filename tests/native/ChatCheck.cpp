@@ -95,6 +95,10 @@ int checkChatControls(){
             window.cloudOverlay(true);
             if(document.querySelectorAll('#cloud-chat-overlay').length!==1)return 140+i;
             if(custom.value!=='网页里的草稿')return 90+i;
+            window.cloudAllowChat(false,false);
+            if(!custom.disabled||!custom.getRootNode().querySelector('.emoji').disabled||!custom.getRootNode().querySelector('.send').disabled)return 150+i;
+            window.cloudAllowChat(true,false);
+            if(custom.disabled||custom.value!=='网页里的草稿')return 160+i;
             const edit=value=>{custom.value=value;custom.dispatchEvent(new Event('input'))};
             custom.setSelectionRange(2,4);
             window.cloudInsertEmoji('[微笑]');

@@ -10,6 +10,7 @@ public:
     RoomChat(Room *source,int platform,QWidget *parent);
     void display(bool visible);
     void compose();
+    void allowChat(bool allowed);
 private:
     Room *room;
     int site,epoch=0;
@@ -23,7 +24,7 @@ private:
     QSet<QString> loadingIcons;
     bool insertIcon(QTextCursor &cursor,const QString &label,const QUrl &url);
     QLineEdit *draft;
-    QPushButton *send;
+    QPushButton *send,*emoji;
     QTimer refresh;
     int reading=-1,sendNumber=0;
     bool sending=false;

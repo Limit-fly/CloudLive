@@ -23,6 +23,7 @@ public final class MainActivity extends Activity {
     final List<Player> players=new ArrayList<>();
     Site site=Site.B;
     boolean multi,picking,full,stopped;
+    final RoomSearch search=new RoomSearch();
     String query="";
     int group=-2;
     final Map<Site,Integer> selected=new EnumMap<>(Site.class);
@@ -66,6 +67,19 @@ public final class MainActivity extends Activity {
         multi=s==null;picking=false;full=false;
         if(s!=null)site=s;
         group=selected.getOrDefault(site,-2);query="";render();
+        checkRestored();
+    }
+    void checkRestored(){
+        if(stopped||multi||players.size()!=1)return;
+        Player p=players.get(0);
+        p.statusCheck=RoomStatus.check(p);
+    }
+    void offline(Player p,long start){
+        if(stopped||multi||site!=p.room.site||current.get(site)!=p.room||
+            players.size()!=1||players.get(0)!=p||p.web.dead)return;
+        android.util.Log.i("CloudLive",site.key+" room.offline ms="+(SystemClock.elapsedRealtime()-start));
+        selected.put(site,-2);
+        select(site);
     }
     void choose(Room r){
         if(stopped||multi||r.site!=site)return;
@@ -142,7 +156,7 @@ public final class MainActivity extends Activity {
         names.remove(site);firstPages.clear();render();
         if(!multi&&!players.isEmpty()){
             Player player=players.get(0);
-            player.identity=Directory.identify(this,site,player.picture,player::tools);
+            if(player.identity==null)player.identity=Directory.identify(this,site,player.picture,player::tools);
         }
     }
     void account(){
@@ -167,16 +181,18 @@ public final class MainActivity extends Activity {
         input.setText(query);input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         Runnable find=()->{
             hideKeyboard();query=input.getText().toString().trim();group=0;
-            if(query.matches("[0-9]{1,20}"))choose(new Room(site,query,"","",""));else render();
+            if(search.scope==0&&query.matches("[0-9]{1,20}"))choose(new Room(site,query,"","",""));else render();
         };
         input.setOnEditorActionListener((v,id,e)->{find.run();return true;});
-        int width=Math.min(u.dp(208),getResources().getDisplayMetrics().widthPixels-u.dp(214));
-        if(width<u.dp(200))input.setHint(Ui.tr("主播或房间号"));
-        row.addView(input,Math.max(u.dp(92),width),-1);
+        boolean tight=getResources().getDisplayMetrics().widthPixels<u.dp(480);
+        if(tight)input.setHint(Ui.tr("搜索"));
+        row.addView(search.selector(this,input,find));
+        if(tight)row.addView(input,new LinearLayout.LayoutParams(0,-1,1));
+        else row.addView(input,u.dp(204),-1);
         row.addView(u.pill(Ui.tr("搜索"),true,find));
-        row.addView(new View(this),share());
+        if(!tight)row.addView(new View(this),share());
         TextView account=u.pill(names.getOrDefault(site,Ui.tr("登录")),false,this::account);
-        account.setMaxWidth(u.dp(94));row.addView(account);
+        account.setMaxWidth(u.dp(tight?62:94));row.addView(account);
         root.addView(row,-1,u.dp(42));
         LinearLayout groups=u.box(false);groups.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(4));
         groups.addView(u.pill(Ui.tr("关注"),group==-2,()->{query="";group=-2;render();}));
@@ -222,6 +238,7 @@ public final class MainActivity extends Activity {
     @Override public void onStart(){
         Ui.load(this);
         super.onStart();if(stopped){stopped=false;render();}
+        checkRestored();
     }
     @Override public void onDestroy(){reset();super.onDestroy();}
 }

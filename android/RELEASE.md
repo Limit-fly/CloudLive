@@ -1,3 +1,21 @@
+## 云上直播 Android v1.2.10
+
+- 三个平台只显示账号登录表单，移除扫码登录入口。密码、短信和安全验证由各平台提供。
+- 可按直播间名或主播名搜索，优先展示已加载的匹配房间。未登录时禁用发言栏。
+- 抖音推荐和分类改为分批读取、按房间号去重，并在图片加载后补齐封面。
+- 停止抖音列表自动播放的预览。切回单屏时发现上次的房间已下播，会返回该平台的「关注」页。
+- 优化直播间、会员和礼物面板的首次加载。抖音礼物列表可能先显示部分预览，价格核实后才能选择和赠送。
+
+### 测试范围
+
+在雷电模拟器上检查了三个平台的账号登录表单、密码和验证码切换、游客发言限制、已登录账号的关注列表、单屏和多屏播放、礼物与会员面板。未发送短信、赠送礼物或提交付款。
+
+### 升级
+
+在「设置 → 软件更新」中检查更新，或[下载 APK](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.10/CloudLive-Android.apk) 覆盖安装。请勿先卸载，以保留登录会话、观看历史和偏好设置。
+
+[SHA-256 校验文件](https://github.com/Limit-fly/CloudLive/releases/download/android-v1.2.10/Android-SHA256SUMS.txt) · [本版源码](https://github.com/Limit-fly/CloudLive/tree/android-v1.2.10/android)
+
 ## 云上直播 Android v1.2.7
 
 ### 直播间和弹窗

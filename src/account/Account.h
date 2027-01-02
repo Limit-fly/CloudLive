@@ -1,6 +1,6 @@
 #pragma once
 #include <QWidget>
-// True when the user confirms, or the isolated test renders the QR and interactive sign-in panel.
+// True on confirmed sign-in, or when the isolated test renders both sign-in views.
 class Identity;
 bool showAccount(QWidget *parent,int platform,bool test,Identity *identity=nullptr);
 
